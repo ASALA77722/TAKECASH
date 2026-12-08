@@ -1,0 +1,38 @@
+{
+  "name": "takecash",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0",
+    "npm": ">=10.9.0"
+  },
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "start": "node --env-file-if-exists=.env server/api.mjs",
+    "start:api": "node --env-file-if-exists=.env server/api.mjs",
+    "db:migrate": "node --env-file-if-exists=.env server/migrate.mjs",
+    "admin:create": "node --env-file-if-exists=.env server/create-admin.mjs",
+    "backup:create": "node --env-file-if-exists=.env server/backup-cli.mjs create",
+    "backup:restore": "node --env-file-if-exists=.env server/backup-cli.mjs restore",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "vitest run && node --test server/test/*.node.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "better-sqlite3": "^13.2.0",
+    "lucide-react": "^1.89.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
