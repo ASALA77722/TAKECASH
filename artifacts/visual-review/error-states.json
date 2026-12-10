@@ -1,0 +1,22 @@
+[
+  {
+    "state": "registration disabled",
+    "route": "/compte?mode=register",
+    "message": "Inscription indisponible dans cet aperçu. Aucun compte ni e-mail ne sera créé.\nRéessayer",
+    "apiFailures": [
+      {
+        "status": 403,
+        "path": "/api/auth/registration/challenge"
+      }
+    ],
+    "disclosureVisible": true
+  },
+  {
+    "state": "synthetic 503 only",
+    "route": "/app/classement",
+    "message": "Classement temporairement indisponible. Indisponibilité simulée pour le contrôle visuel. Aucun chiffre de démonstration n’est affiché.",
+    "noDemoNumbers": true,
+    "cycleCardCount": 0,
+    "pageErrors": []
+  }
+]

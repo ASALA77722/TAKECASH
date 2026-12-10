@@ -1,6 +1,6 @@
 const LEADERBOARD_GOAL_ADS = 1_500_000;
-const DEMO_MEMBER_POSITION = 13;
-const DEMO_MEMBER_PSEUDONYM = 'SYNTHÉTIQUE · MEMBRE DÉMO';
+const SYNTHETIC_ANCHOR_POSITION = 13;
+const SYNTHETIC_ANCHOR_COUNT = 2_750;
 
 const leadingCounts = [
   24_500, 21_450, 18_900, 16_200, 13_700, 11_850,
@@ -23,15 +23,13 @@ function buildSyntheticRows() {
     const position = index + 1;
     const validatedAds = position <= leadingCounts.length
       ? leadingCounts[position - 1]
-      : position === DEMO_MEMBER_POSITION
-        ? 2_750
+      : position === SYNTHETIC_ANCHOR_POSITION
+        ? SYNTHETIC_ANCHOR_COUNT
         : Math.max(100, Math.round(2_400 * (0.965 ** (position - 14))));
 
     return {
       position,
-      pseudonym: position === DEMO_MEMBER_POSITION
-        ? DEMO_MEMBER_PSEUDONYM
-        : `SYNTHÉTIQUE · TEST ${String(position).padStart(3, '0')}`,
+      pseudonym: `SYNTHÉTIQUE · TEST ${String(position).padStart(3, '0')}`,
       validatedAds,
       rewardCents: rewardForRank(position),
     };
@@ -59,23 +57,13 @@ const SYNTHETIC_PUBLIC_LEADERBOARD = {
   history: [],
 };
 
-const SYNTHETIC_MEMBER = {
-  id: 'synthetic-demo-member-001',
-  pseudonym: DEMO_MEMBER_PSEUDONYM,
-  role: 'member',
-};
-
 const READ_ONLY_API = new Map([
   ['/api/leaderboard/public', () => SYNTHETIC_PUBLIC_LEADERBOARD],
-  ['/api/auth/me', () => ({ syntheticPreview: true, user: SYNTHETIC_MEMBER })],
+  ['/api/auth/me', () => ({ syntheticPreview: true, user: null })],
   ['/api/leaderboard/current', () => ({
     syntheticPreview: true,
     current: { cycleNumber: SYNTHETIC_CONTEST.cycleNumber },
-    currentUser: {
-      position: DEMO_MEMBER_POSITION,
-      pseudonym: DEMO_MEMBER_PSEUDONYM,
-      validatedAds: SYNTHETIC_ROWS[DEMO_MEMBER_POSITION - 1].validatedAds,
-    },
+    currentUser: null,
     activity: [],
   })],
   ['/api/video/history', () => ({ syntheticPreview: true, attempts: [], revenueEntries: [] })],

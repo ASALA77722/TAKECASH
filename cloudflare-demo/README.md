@@ -4,10 +4,10 @@ Cette variante utilise **Workers Static Assets** pour servir l’interface TAKEC
 
 ## Périmètre
 
-- Interface React/Vite responsive : accueil, publicités, classement, récompenses indicatives, portefeuille, parrainage, historique, profil fictif, aide et informations.
+- Interface React/Vite responsive : accueil guidé, vidéos, classement, récompenses indicatives, portefeuille, parrainage, historique, préférences locales de profil, aide contextuelle et informations.
 - Le bandeau global identifie les données comme synthétiques. Les pseudonymes portent un préfixe synthétique; les montants de barème ne sont ni financés, ni dus, ni payables.
-- Inscription, connexion, paramètres, administration, support par formulaire, publicités et opérations financières sont désactivés. Aucun endpoint d’administration ou d’écriture n’existe.
-- Le Worker ne traite que `/api` et `/api/*` : quatre réponses `GET` fixes (classement, profil fictif, position fictive et historique vide). Les mutations renvoient `405`; les routes API non prévues renvoient `404`.
+- Inscription, connexion, paramètres de compte, administration, support par formulaire, publicités et opérations financières sont désactivés. Les seules préférences modifiables restent dans le navigateur. Aucun endpoint d’administration ou d’écriture n’existe.
+- Le Worker ne traite que `/api` et `/api/*` : quatre réponses `GET` fixes (classement synthétique, session sans compte, résumé sans position personnelle et historique vide). Les mutations renvoient `405`; les routes API non prévues renvoient `404`.
 - Les fichiers statiques sont servis par le binding `ASSETS`; `run_worker_first` ne dirige vers le Worker que les routes API. Les chemins SPA inconnus retombent sur `index.html`.
 - Aucun D1, KV, R2, cron, email, Cloudflare Access ou autre binding n’est configuré. Le bundle ne contient pas de sourcemaps et Vite n’expose pas les variables `VITE_*` héritées.
 
@@ -21,6 +21,8 @@ Les limites et conditions peuvent évoluer; les vérifier de nouveau avant toute
 
 ## Build, tests et aperçu locaux
 
+Le projet npm est **à la racine du dépôt** : `package.json` et son `package-lock.json` version 3 sont à la racine, et leurs dépendances sont synchronisées. `cloudflare-demo/` contient la configuration Worker/Vite, pas un projet npm autonome; il n’y a volontairement ni `package.json` ni lockfile dans ce sous-répertoire. Ne créez pas un deuxième lockfile et n’utilisez pas `npm ci --prefix cloudflare-demo` : cette commande cible un dossier sans lockfile et échoue avec `EUSAGE`.
+
 Depuis la racine du dépôt :
 
 ```bash
@@ -28,6 +30,12 @@ npm ci
 npm run build:cloudflare
 npm run test:cloudflare
 npm test
+```
+
+Dans les réglages de build Cloudflare, le **répertoire de travail doit être la racine du dépôt** et la commande de build est `npm ci && npm run build:cloudflare`. Si le processus démarre explicitement dans `cloudflare-demo/` au sein du checkout complet, ciblez le même projet racine sans dupliquer ses dépendances :
+
+```bash
+npm ci --prefix .. && npm run build:cloudflare --prefix ..
 ```
 
 `build:cloudflare` lance le contrôle TypeScript et produit les fichiers dans `cloudflare-demo/site/` (ignoré par Git). Vite utilise uniquement `cloudflare-demo/env/`, ne charge pas les `.env` du dépôt et ne publie aucune variable `VITE_*` héritée. Le build ne lit ni `.env`, ni `.data`, ni SQLite/D1.
@@ -46,7 +54,7 @@ Uniquement après vérification que le compte reste Free, sans carte ni frais :
 
 - **Dépôt** : `ASALA77722/TAKECASH`.
 - **Branche de production** : `arena/05bd05ec-takecash`.
-- **Répertoire de travail** : racine du dépôt, si le champ est proposé.
+- **Répertoire de travail** : racine du dépôt (obligatoire pour que `npm ci` utilise le manifeste et le lockfile suivis par Git).
 - **Nom de projet** : `takecash-public-preview` (doit correspondre au `name` Wrangler; choisir un autre nom seulement s’il est déjà pris et rester sur Free).
 - **Build command** : `npm ci && npm run build:cloudflare`.
 - **Deploy command** : `npx wrangler deploy --config cloudflare-demo/wrangler.jsonc`.

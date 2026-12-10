@@ -1,5 +1,7 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
+import { LocalAssistantProvider } from './components/LocalAssistant';
+import { LocalPreferencesProvider } from './components/LocalPreferencesProvider';
 import { ToastProvider } from './components/Toast';
 import { AdminPage } from './pages/AdminPage';
 import { AccountPage } from './pages/AccountPage';
@@ -15,17 +17,18 @@ import { RewardsPage } from './pages/RewardsPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { SupportPage } from './pages/SupportPage';
 import { WalletPage } from './pages/WalletPage';
-import { PrivateDemoProfilePage, PrivateDemoUnavailablePage } from './pages/PrivateDemoPages';
+import { ProfilePreferencesPage } from './pages/ProfilePreferencesPage';
+import { PrivateDemoUnavailablePage } from './pages/PrivateDemoPages';
 
 function NotFoundPage() {
-  return <main className="not-found"><span className="eyebrow">404 · PAGE INTROUVABLE</span><h1>On a perdu cette page.</h1><p>Cette adresse n’existe pas dans l’aperçu TAKECASH.</p><a className="button button--dark" href="/">Revenir à l’accueil</a></main>;
+  return <main className="not-found"><span className="eyebrow">404 · PAGE INTROUVABLE</span><h1>On a perdu cette page.</h1><p>Cette adresse n’existe pas dans l’aperçu TAKECASH.</p><Link className="button button--dark" to="/">Revenir à l’accueil</Link></main>;
 }
 
-export default function App() {
+function AppRoutes() {
   const syntheticPreview = import.meta.env.VITE_SYNTHETIC_PREVIEW === 'true';
 
   return (
-    <ToastProvider>
+    <>
       {syntheticPreview && (
         <aside className="synthetic-preview-banner" role="note">
           <strong>APERÇU PUBLIC · DONNÉES 100 % SYNTHÉTIQUES</strong>
@@ -44,7 +47,7 @@ export default function App() {
           <Route path="parrainage" element={<ReferralPage />} />
           <Route path="historique" element={<HistoryPage />} />
           <Route path="assistance" element={<SupportPage />} />
-          <Route path="profil" element={syntheticPreview ? <PrivateDemoProfilePage /> : <AccountSettingsPage />} />
+          <Route path="profil" element={syntheticPreview ? <ProfilePreferencesPage /> : <AccountSettingsPage />} />
           <Route path="parametres" element={syntheticPreview
             ? <PrivateDemoUnavailablePage feature="settings" />
             : <AccountSettingsPage />}
@@ -81,6 +84,18 @@ export default function App() {
         <Route path="/dashboard" element={<Navigate to="/app" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
-    </ToastProvider>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <LocalPreferencesProvider>
+      <ToastProvider>
+        <LocalAssistantProvider>
+          <AppRoutes />
+        </LocalAssistantProvider>
+      </ToastProvider>
+    </LocalPreferencesProvider>
   );
 }

@@ -1,13 +1,20 @@
 import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const useLeaderboard = vi.hoisted(() => vi.fn());
 vi.mock('../hooks/usePublicLeaderboard', () => ({ usePublicLeaderboard: useLeaderboard }));
 
-import { LeaderboardPage } from './LeaderboardPage';
+import { filterRankingRows, LeaderboardPage, sortRankingRows } from './LeaderboardPage';
+
+const sampleRows = [
+  { position: 3, pseudonym: 'Étoile', validatedAds: 90, rewardCents: 2800 },
+  { position: 1, pseudonym: 'Camille', validatedAds: 130, rewardCents: 10500 },
+  { position: 2, pseudonym: 'Aube', validatedAds: 110, rewardCents: 5250 },
+];
 
 function renderPage() {
-  return renderToStaticMarkup(<LeaderboardPage />);
+  return renderToStaticMarkup(<MemoryRouter><LeaderboardPage /></MemoryRouter>);
 }
 
 describe('états publics du classement', () => {
@@ -18,7 +25,8 @@ describe('états publics du classement', () => {
     const markup = renderPage();
 
     expect(markup).toContain('CLASSEMENT · CHARGEMENT');
-    expect(markup).toContain('Lecture des archives serveur…');
+    expect(markup).toContain('Lecture des résultats.');
+    expect(markup).toContain('Aucun rang n’est affiché avant la réponse du serveur.');
     expect(markup).not.toContain('AUCUN CYCLE OUVERT');
   });
 
@@ -26,9 +34,10 @@ describe('états publics du classement', () => {
     useLeaderboard.mockReturnValue({ data: null, loading: false, error: 'API indisponible' });
     const markup = renderPage();
 
-    expect(markup).toContain('Les résultats ne sont pas disponibles.');
+    expect(markup).toContain('Résultats indisponibles.');
     expect(markup).toContain('API indisponible');
-    expect(markup).toContain('Aucun décompte n’est affiché.');
+    expect(markup).toContain('Aucun participant ni cycle n’est supposé.');
+    expect(markup).not.toContain('0 participant');
     expect(markup).not.toContain('AUCUN CYCLE OUVERT');
   });
 
@@ -41,8 +50,9 @@ describe('états publics du classement', () => {
     const markup = renderPage();
 
     expect(markup).toContain('AUCUN CYCLE OUVERT');
-    expect(markup).toContain('Aucun cycle finalisé n’est enregistré.');
-    expect(markup).toContain('0 cycle');
+    expect(markup).toContain('Le classement n’est pas actif.');
+    expect(markup).toContain('Aucune progression ni participant réel n’est affiché sans données de cycle servies.');
+    expect(markup).not.toContain('0 cycle');
   });
 
   it('marque explicitement les rangs synthétiques dans la page classement', () => {
@@ -53,7 +63,22 @@ describe('états publics du classement', () => {
     });
     const markup = renderPage();
 
-    expect(markup).toContain('DONNÉES 100 % SYNTHÉTIQUES');
-    expect(markup).toContain('aucun événement vidéo réel n’a été reçu ou validé');
+    expect(markup).toContain('Données 100 % synthétiques — démonstration.');
+    expect(markup).toContain('Chaque pseudo et compteur est fictif.');
+    expect(markup).toContain('Aucun participant n’est présent dans les données de cette période.');
+  });
+
+  it('filtre les pseudos sans sensibilité aux majuscules ni altérer la source', () => {
+    const filtered = filterRankingRows(sampleRows, 'ÉTO');
+
+    expect(filtered.map((row) => row.pseudonym)).toEqual(['Étoile']);
+    expect(sampleRows).toHaveLength(3);
+    expect(filterRankingRows(sampleRows, '   ')).toBe(sampleRows);
+  });
+
+  it('trie par vidéos validées ou pseudo en conservant un résultat stable', () => {
+    expect(sortRankingRows(sampleRows, 'videos').map((row) => row.pseudonym)).toEqual(['Camille', 'Aube', 'Étoile']);
+    expect(sortRankingRows(sampleRows, 'name').map((row) => row.pseudonym)).toEqual(['Aube', 'Camille', 'Étoile']);
+    expect(sampleRows.map((row) => row.pseudonym)).toEqual(['Étoile', 'Camille', 'Aube']);
   });
 });

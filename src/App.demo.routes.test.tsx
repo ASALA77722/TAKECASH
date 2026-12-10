@@ -17,13 +17,15 @@ function renderDemoRoute(path: string) {
 describe('routes de l’aperçu public Cloudflare', () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it('affiche une fiche de profil explicitement fictive, sans email ni formulaire', () => {
+  it('propose des préférences locales sans créer un compte de démonstration', () => {
     vi.stubEnv('VITE_SYNTHETIC_PREVIEW', 'true');
     const markup = renderDemoRoute('/app/profil');
 
     expect(markup).toContain('APERÇU PUBLIC · DONNÉES 100 % SYNTHÉTIQUES');
-    expect(markup).toContain('SYNTHÉTIQUE · MEMBRE DÉMO');
-    expect(markup).toContain('aucun rôle administrateur');
+    expect(markup).toContain('Vos préférences d’interface');
+    expect(markup).toContain('Pas de profil TAKECASH connecté dans cet aperçu.');
+    expect(markup).toContain('stockage local');
+    expect(markup).not.toContain('SYNTHÉTIQUE · MEMBRE DÉMO');
     expect(markup).not.toContain('@');
     expect(markup).not.toContain('<form');
   });
@@ -51,7 +53,8 @@ describe('routes de l’aperçu public Cloudflare', () => {
     vi.stubEnv('VITE_SYNTHETIC_PREVIEW', 'true');
     const markup = renderDemoRoute('/');
 
-    expect(markup).toContain('Explorer l’aperçu');
+    expect(markup).toContain('Bienvenue sur TAKECASH. Que souhaitez-vous découvrir ?');
+    expect(markup).toContain('Découvrir les vidéos');
     expect(markup).not.toContain('href="/compte?mode=login"');
     expect(markup).not.toContain('href="/admin"');
   });

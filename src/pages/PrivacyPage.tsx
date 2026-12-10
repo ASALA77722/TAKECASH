@@ -28,7 +28,7 @@ export function PrivacyPage() {
         <div className="section-kicker"><span /> {syntheticPreview ? 'CONFIDENTIALITÉ · APERÇU PUBLIC' : 'INFORMATIONS DE CONFIDENTIALITÉ · PRÉ-LANCEMENT'}</div>
         <h1>Vie privée et données personnelles</h1>
         <p className="privacy-content__lead">{syntheticPreview
-          ? 'Aperçu public : les profils, rangs et compteurs TAKECASH affichés sont fictifs; aucun compte membre ni aucune donnée de production ne sont connectés.'
+          ? 'Aperçu public : les rangs et compteurs du classement sont synthétiques; aucun compte membre ni aucune donnée de production ne sont connectés.'
           : 'Cette page décrit les traitements visibles dans le code TAKECASH examiné. Elle ne décrit pas une instance hébergée ni des paramètres de production qui n’ont pas été vérifiés.'}</p>
 
         {syntheticPreview && <aside className="privacy-alert" role="note">
@@ -53,8 +53,8 @@ export function PrivacyPage() {
           <>
             <section className="privacy-section" aria-labelledby="privacy-demo-data-title">
               <div className="privacy-section__heading"><span><ShieldCheck size={18} /></span><div><span className="eyebrow">DONNÉES DE DÉMONSTRATION</span><h2 id="privacy-demo-data-title">Ce que cette démo contient</h2></div></div>
-              <p>Les profils, pseudonymes, rangs, compteurs et cycle affichés sont des données fictives codées pour l’aperçu. Le barème reprend des montants indicatifs du produit : il n’est pas financé, dû ou associé à un paiement réel. Le classement contient 100 lignes marquées « SYNTHÉTIQUE »; aucun compte membre ni aucune donnée de production n’est utilisé.</p>
-              <p>Le Worker expose seulement quatre réponses GET synthétiques : classement, profil fictif, position fictive et historique vidéo vide. Il est sans état, sans D1/SQLite/KV, sans source de production et sans liaison au backend TAKECASH. Les autres routes sont refusées et toutes les mutations API renvoient une erreur.</p>
+              <p>Les pseudonymes, rangs, compteurs et cycle affichés dans le classement sont des données fictives codées pour l’aperçu. Le barème reprend des montants indicatifs du produit : il n’est pas financé, dû ou associé à un paiement réel. Le classement contient 100 lignes marquées « SYNTHÉTIQUE »; aucune identité de membre ni donnée de production n’est utilisée.</p>
+              <p>Le Worker expose seulement quatre réponses GET synthétiques : classement, état de session sans compte, résumé de cycle sans position personnelle et historique vidéo vide. Il est sans état, sans D1/SQLite/KV, sans source de production et sans liaison au backend TAKECASH. Les autres routes sont refusées et toutes les mutations API renvoient une erreur.</p>
             </section>
 
             <section className="privacy-section" aria-labelledby="privacy-demo-hosting-title">
@@ -65,7 +65,7 @@ export function PrivacyPage() {
 
             <section className="privacy-section" aria-labelledby="privacy-demo-actions-title">
               <div className="privacy-section__heading"><span><FileText size={18} /></span><div><span className="eyebrow">FONCTIONS LIMITÉES</span><h2 id="privacy-demo-actions-title">Aucune action réelle n’est exécutée</h2></div></div>
-              <p>Connexion et inscription TAKECASH, paramètres, MFA, administration, publicités, parrainage, récompenses réelles, portefeuille réel et paiements sont désactivés. Aucun formulaire de support ni champ d’adresse e-mail n’est présenté dans cet aperçu. Seule la préférence de thème peut être conservée localement dans le navigateur.</p>
+              <p>Connexion et inscription TAKECASH, paramètres de compte, MFA, administration, publicités, parrainage, récompenses réelles, portefeuille réel et paiements sont désactivés. Aucun formulaire de support ni champ d’adresse e-mail n’est présenté dans cet aperçu. Le thème, la densité d’affichage et la réduction des animations peuvent être conservés localement dans le navigateur, sans profil ni donnée personnelle.</p>
             </section>
           </>
         ) : (
@@ -83,7 +83,7 @@ export function PrivacyPage() {
             <li><strong>Activité vidéo et classement :</strong> cycle, états et horodatages d’une tentative, identifiants d’événement et de conversion du fournisseur, confirmations, empreinte SHA-256 de charge utile, compteur validé, rang, pseudo figé dans les snapshots et montant indicatif associé au rang.</li>
             <li><strong>Contestations :</strong> référence publique, catégorie, message, état, résolution et identité des administrateurs intervenants, avec les actions et motifs enregistrés dans l’audit.</li>
             <li><strong>Registres financiers et demandes :</strong> montants par devise/étape, références et empreintes de justificatifs, décisions, états de récompense, demandes de clôture et historique de leurs décisions. Aucun paiement réel n’est connecté dans le runtime du dépôt.</li>
-            <li><strong>Préférences du navigateur :</strong> le thème clair/sombre choisi est conservé dans le stockage local du navigateur. Une session authentifiée utilise un cookie protégé par les attributs configurés par l’application.</li>
+            <li><strong>Préférences du navigateur :</strong> thème, densité d’affichage et réduction des animations sont conservés localement, sans donnée personnelle. Une session authentifiée utilise un cookie protégé par les attributs configurés par l’application.</li>
           </ul>
           <p>Le runtime fourni ne connecte aucun fournisseur publicitaire, transport d’e-mail ou prestataire de paiement. Les données réellement présentes dans une éventuelle instance ne sont pas vérifiées par cette page.</p>
         </section>

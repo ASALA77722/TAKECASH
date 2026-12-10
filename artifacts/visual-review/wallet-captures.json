@@ -1,0 +1,44 @@
+[
+  {
+    "viewport": 390,
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "overflow": false,
+    "visualViewport": 390,
+    "document": 390,
+    "body": 390,
+    "heading": "Aucun portefeuille actif.",
+    "syntheticBanner": true,
+    "pageErrors": [],
+    "screenshot": "artifacts/visual-review/wallet-mobile-viewport.jpg"
+  },
+  {
+    "viewport": 768,
+    "width": 768,
+    "height": 1024,
+    "status": 200,
+    "overflow": false,
+    "visualViewport": 768,
+    "document": 768,
+    "body": 768,
+    "heading": "Aucun portefeuille actif.",
+    "syntheticBanner": true,
+    "pageErrors": [],
+    "screenshot": "artifacts/visual-review/wallet-tablet.jpg"
+  },
+  {
+    "viewport": 1440,
+    "width": 1440,
+    "height": 1000,
+    "status": 200,
+    "overflow": false,
+    "visualViewport": 1440,
+    "document": 1440,
+    "body": 1440,
+    "heading": "Aucun portefeuille actif.",
+    "syntheticBanner": true,
+    "pageErrors": [],
+    "screenshot": "artifacts/visual-review/wallet-desktop.jpg"
+  }
+]

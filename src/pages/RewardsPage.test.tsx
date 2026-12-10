@@ -24,17 +24,21 @@ describe('page membre des récompenses', () => {
     const budget = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(PRIZE_BUDGET_CENTS / 100);
 
     expect(markup).toContain('Récompenses');
-    expect(markup).toContain('Aucune récompense disponible.');
+    expect(markup).toContain('aucune somme n’est disponible ou due.');
     for (const path of ['/app', '/app/gagner', '/app/classement', '/app/recompenses', '/app/portefeuille', '/app/parrainage', '/app/historique', '/app/profil', '/app/assistance']) {
       expect(markup).toContain(`href="${path}"`);
     }
-    expect(markup).toContain('BARÈME TOTAL');
+    expect(markup).toContain('TOTAL INDICATIF');
+    expect(markup).toContain('RÉPARTITION INTERACTIVE');
     expect(markup).toContain(budget);
     expect(markup).toContain('Non financé');
     expect(markup).toContain(`${REVIEW_WINDOW_MS / 3_600_000} h`);
     expect(markup).toContain(String(REWARD_WINNER_COUNT));
-    expect(markup.match(/<tbody>/g)).toHaveLength(1);
-    expect(markup.match(/<tr>/g)?.length).toBeGreaterThan(PRIZE_TIERS.length);
+    expect(markup.match(/class="reward-budget-segment/g)).toHaveLength(PRIZE_TIERS.length);
+    expect(markup.match(/class="reward-tier-tab(?: is-selected)?"/g)).toHaveLength(PRIZE_TIERS.length);
+    expect(markup).toContain('aria-pressed="true"');
+    expect(markup).toContain('Rang 1');
+    expect(markup).toContain('Aucune attribution enregistrée.');
     expect(markup).not.toContain('Votre solde');
     expect(markup).not.toContain('Paiement envoyé');
     expect(markup).not.toContain('Retirer maintenant');

@@ -1,59 +1,71 @@
-import { useState } from 'react';
-import {
-  ArrowDown,
-  CalendarClock,
-  CircleAlert,
-  CircleHelp,
-  Crown,
-  Medal,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  Trophy,
-} from 'lucide-react';
-import { calculateProgress, getPrizeForRank, LEADERBOARD_GOAL_ADS, PRIZE_BUDGET_CENTS, REVIEW_WINDOW_MS, REWARD_WINNER_COUNT } from '../domain/leaderboard';
+import { useMemo, useState } from 'react';
+import { ArrowDown, ArrowRight, CalendarClock, CircleAlert, Crown, Medal, Search, ShieldCheck, Trophy } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { usePublicLeaderboard } from '../hooks/usePublicLeaderboard';
 import type { PublicContest, PublicRankingRow } from '../lib/api';
 
 const numberFormat = new Intl.NumberFormat('fr-FR');
 const currencyFormat = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 });
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+type SortMode = 'position' | 'videos' | 'name';
 
 function euro(cents: number) {
   return currencyFormat.format(cents / 100);
 }
 
 function formattedDate(value?: string | null) {
-  if (!value) return '—';
+  if (!value) return 'Date indisponible';
   const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? dateFormat.format(date) : '—';
+  return Number.isFinite(date.getTime()) ? dateFormat.format(date) : 'Date indisponible';
 }
 
-function CyclePhase({ contest, syntheticPreview = false }: { contest: PublicContest; syntheticPreview?: boolean }) {
-  if (syntheticPreview) return <span className="lb-cycle-phase lb-cycle-phase--active"><span /> Cycle fictif</span>;
+export function filterRankingRows(rows: PublicRankingRow[], query: string) {
+  const normalized = query.trim().toLocaleLowerCase('fr-FR');
+  if (!normalized) return rows;
+  return rows.filter((row) => row.pseudonym.toLocaleLowerCase('fr-FR').includes(normalized));
+}
+
+export function sortRankingRows(rows: PublicRankingRow[], sort: SortMode) {
+  return [...rows].sort((left, right) => {
+    if (sort === 'videos' && right.validatedAds !== left.validatedAds) return right.validatedAds - left.validatedAds;
+    if (sort === 'name') {
+      const nameOrder = left.pseudonym.localeCompare(right.pseudonym, 'fr-FR');
+      if (nameOrder !== 0) return nameOrder;
+    }
+    return left.position - right.position;
+  });
+}
+
+function CyclePhase({ contest, synthetic }: { contest: PublicContest; synthetic: boolean }) {
+  if (synthetic) return <span className="lb-cycle-phase lb-cycle-phase--active"><span /> Données fictives</span>;
   if (contest.phase === 'provisional') return <span className="lb-cycle-phase lb-cycle-phase--review"><span /> Provisoire · revue humaine</span>;
-  if (contest.phase === 'finalized') return <span className="lb-cycle-phase lb-cycle-phase--final">Terminé</span>;
+  if (contest.phase === 'finalized') return <span className="lb-cycle-phase lb-cycle-phase--final">Finalisé</span>;
   return <span className="lb-cycle-phase lb-cycle-phase--active"><span /> En cours</span>;
 }
 
-function RankingTable({ rows, search = '', excludeTopThree = false }: { rows: PublicRankingRow[]; search?: string; excludeTopThree?: boolean }) {
-  const query = search.trim().toLocaleLowerCase('fr-FR');
-  const rankedRows = rows.filter((row) => !excludeTopThree || row.position >= 4);
-  const visibleRows = rankedRows.filter((row) => row.pseudonym.toLocaleLowerCase('fr-FR').includes(query));
+function RankingTable({
+  rows,
+  selectedPosition,
+  onSelect,
+  synthetic,
+}: {
+  rows: PublicRankingRow[];
+  selectedPosition: number | null;
+  onSelect: (position: number) => void;
+  synthetic: boolean;
+}) {
   return (
-    <div className="lb-table-scroll">
+    <div className="lb-table-scroll" role="region" aria-label="Résultats du classement, défilement horizontal si nécessaire" tabIndex={0}>
       <table className="lb-table">
-        <thead><tr><th>RANG</th><th>PSEUDO</th><th className="lb-table__number">PUBLICITÉS VIDÉO VALIDÉES</th><th className="lb-table__reward">BARÈME INDICATIF</th></tr></thead>
+        <thead><tr><th>RANG</th><th>PSEUDO</th><th className="lb-table__number">VIDÉOS VALIDÉES</th><th className="lb-table__reward">BARÈME INDICATIF</th></tr></thead>
         <tbody>
-          {!rows.length ? <tr><td className="lb-table__empty" colSpan={4}>Aucun participant admissible n’est enregistré dans ce cycle.</td></tr>
-            : excludeTopThree && !rankedRows.length ? <tr><td className="lb-table__empty" colSpan={4}>Aucun rang au-delà du podium n’est encore enregistré.</td></tr>
-              : !visibleRows.length ? <tr><td className="lb-table__empty" colSpan={4}>Aucun pseudo ne correspond dans ce classement.</td></tr>
-                : visibleRows.map((row) => <tr key={row.position}>
-                <td><span className="lb-position">{String(row.position).padStart(2, '0')}</span></td>
-                <td><span className="lb-pseudonym">{row.pseudonym}</span></td>
-                <td className="lb-table__number">{numberFormat.format(row.validatedAds)}</td>
-                <td className="lb-table__reward"><span className="lb-prize-pill">{euro(getPrizeForRank(row.position))}</span></td>
-              </tr>)}
+          {!rows.length ? <tr><td className="lb-table__empty" colSpan={4}>Aucun participant n’est présent dans les données de cette période.</td></tr>
+            : rows.map((row) => <tr key={row.position} className={selectedPosition === row.position ? 'is-selected' : ''}>
+              <td><button type="button" className={`lb-position${row.position <= 3 ? ` lb-position--${row.position}` : ''}`} aria-pressed={selectedPosition === row.position} aria-label={`Consulter le rang ${row.position}, ${row.pseudonym}`} onClick={() => onSelect(row.position)}>{String(row.position).padStart(2, '0')}</button></td>
+              <td><span className="lb-pseudonym">{row.pseudonym}</span>{synthetic && <span className="lb-row-synthetic">SYNTHÉTIQUE</span>}</td>
+              <td className="lb-table__number">{numberFormat.format(row.validatedAds)}</td>
+              <td className="lb-table__reward"><span className="lb-prize-pill">{euro(row.rewardCents)}</span></td>
+            </tr>)}
         </tbody>
       </table>
     </div>
@@ -62,66 +74,72 @@ function RankingTable({ rows, search = '', excludeTopThree = false }: { rows: Pu
 
 export function LeaderboardPage() {
   const { data, loading, error } = usePublicLeaderboard();
-  const syntheticPreview = data?.syntheticPreview === true;
+  const synthetic = data?.syntheticPreview === true;
   const [search, setSearch] = useState('');
-  const contest = data?.current ?? null;
-  const initialLoading = loading && !data;
-  const initialUnavailable = !data && !loading;
-  const rows = data?.rows ?? [];
+  const [sort, setSort] = useState<SortMode>('position');
+  const [selectedCycle, setSelectedCycle] = useState('current');
+  const [selectedPosition, setSelectedPosition] = useState<number | null>(null);
+
   const history = data?.history ?? [];
-  const progress = contest ? calculateProgress(contest.validatedAds, contest.goalAds) : null;
-  const topThree = rows.filter((row) => row.position <= 3);
-  const reviewHours = REVIEW_WINDOW_MS / 3_600_000;
-  const reviewText = syntheticPreview
-    ? 'Cycle fictif; aucune échéance ou clôture réelle.'
-    : contest?.phase === 'provisional'
-      ? `Fenêtre de ${numberFormat.format(reviewHours)} h arrivée à échéance le ${formattedDate(contest.reviewEndsAt)} · approbation humaine requise.`
-      : contest?.phase === 'finalized'
-        ? `Résultat final publié le ${formattedDate(contest.finalizedAt)}.`
-        : `Aucune date de clôture n’est estimée avant ${numberFormat.format(LEADERBOARD_GOAL_ADS)} validations vidéo.`;
+  const currentContest = data?.current ?? null;
+  const selectedArchive = history.find((cycle) => cycle.id === selectedCycle) ?? null;
+  const displayedContest = selectedCycle === 'current' ? currentContest : selectedArchive;
+  const sourceRows = selectedCycle === 'current' ? data?.rows ?? [] : selectedArchive?.rows ?? [];
+  const visibleRows = useMemo(
+    () => sortRankingRows(filterRankingRows(sourceRows, search), sort),
+    [sourceRows, search, sort],
+  );
+  const selectedRow = visibleRows.find((row) => row.position === selectedPosition) ?? null;
+  const topThree = [...visibleRows].filter((row) => row.position <= 3).sort((a, b) => a.position - b.position);
+  const initialLoading = loading && !data;
+  const unavailable = !loading && !data;
+  const periodLabel = selectedCycle === 'current' ? 'Cycle actuel' : `Cycle #${String(selectedArchive?.cycleNumber ?? '').padStart(4, '0')}`;
+  const progress = displayedContest && displayedContest.goalAds > 0
+    ? Math.min(100, displayedContest.validatedAds / displayedContest.goalAds * 100)
+    : null;
 
   return (
-    <div className="leaderboard-page">
+    <div className="leaderboard-page leaderboard-page--interactive">
       <div className="leaderboard-content">
         <header className="lb-page-header">
-          <div><div className="lb-eyebrow"><Trophy size={14} /> {syntheticPreview ? 'CLASSEMENT · DONNÉES SYNTHÉTIQUES' : 'CLASSEMENT · PUBLICITÉS VIDÉO'}</div><h1>{syntheticPreview ? 'Classement de démonstration' : 'Classement TakeCash'}</h1><p>{syntheticPreview ? 'Les pseudonymes, positions et compteurs ci-dessous sont entièrement fictifs.' : 'Seules les publicités vidéo confirmées et enregistrées par le serveur peuvent compter.'}</p></div>
-          <div className="lb-header-meta">{contest ? <><span className="lb-cycle-number">{syntheticPreview ? 'DÉMO' : 'CYCLE'} <strong>#{String(contest.cycleNumber).padStart(4, '0')}</strong></span><CyclePhase contest={contest} syntheticPreview={syntheticPreview} /></> : <span className={`lb-cycle-phase${initialUnavailable ? ' lb-cycle-phase--unavailable' : initialLoading ? ' lb-cycle-phase--loading' : ''}`}>{initialLoading ? 'Lecture serveur' : initialUnavailable ? 'Indisponible' : 'Pré-lancement'}</span>}</div>
+          <div><div className="lb-eyebrow"><Trophy size={14} /> {synthetic ? 'CLASSEMENT · DONNÉES SYNTHÉTIQUES' : 'CLASSEMENT · VIDÉOS VALIDÉES'}</div><h1>Classement</h1><p>Une vue des positions disponibles, avec les règles de période et de tri à portée de main.</p></div>
+          <div className="lb-header-meta">{displayedContest ? <><span className="lb-cycle-number">CYCLE <strong>#{String(displayedContest.cycleNumber).padStart(4, '0')}</strong></span><CyclePhase contest={displayedContest} synthetic={synthetic} /></> : <span className={`lb-cycle-phase${initialLoading ? ' lb-cycle-phase--loading' : unavailable ? ' lb-cycle-phase--unavailable' : ''}`}>{initialLoading ? 'Lecture serveur' : unavailable ? 'Indisponible' : 'Aucun cycle ouvert'}</span>}</div>
         </header>
 
-        {error && data && <div className="lb-simulation-banner" role="status"><span className="lb-sim-icon"><CircleAlert size={15}/></span><p><strong>Mise à jour indisponible.</strong> {syntheticPreview ? 'Les fixtures synthétiques restent affichées.' : `Les dernières données reçues du serveur restent affichées. ${error} Aucun chiffre de démonstration n’est utilisé.`}</p></div>}
+        {error && data && <div className="lb-simulation-banner" role="status"><span className="lb-sim-icon"><CircleAlert size={15} /></span><p><strong>Mise à jour indisponible.</strong> Les dernières données reçues restent affichées; aucun nouveau chiffre n’est inventé.</p></div>}
+        <div className="lb-simulation-banner" role="note"><span className="lb-sim-icon"><ShieldCheck size={15} /></span><p><strong>{synthetic ? 'Données 100 % synthétiques — démonstration.' : 'Pré-lancement — aucun fournisseur réel connecté.'}</strong> Les positions, montants et paiements réels ne sont pas garantis ou activés.</p></div>
 
-        <div className="lb-simulation-banner" role="note"><span className="lb-sim-icon"><ShieldCheck size={15}/></span><p><strong>{data?.syntheticPreview ? 'DONNÉES 100 % SYNTHÉTIQUES — classement de démonstration.' : 'PRÉ-LANCEMENT — aucun fournisseur ni callback réel n’est connecté.'}</strong> {data?.syntheticPreview ? 'Les rangs et compteurs sont fictifs; aucun événement vidéo réel n’a été reçu ou validé.' : 'Les revenus, prix et paiements ne sont pas garantis.'} Aucune publicité rémunérée ni aucun paiement n’est activé.</p></div>
+        {initialLoading ? <section className="lb-no-cycle-card lb-no-cycle-card--state lb-no-cycle-card--loading" role="status"><div className="lb-no-cycle-card__icon"><CalendarClock size={21} /></div><div><div className="lb-eyebrow">CLASSEMENT · CHARGEMENT</div><h2>Lecture des résultats.</h2><p>Aucun rang n’est affiché avant la réponse du serveur.</p></div></section>
+          : unavailable ? <section className="lb-no-cycle-card lb-no-cycle-card--state lb-no-cycle-card--error" role="alert"><div className="lb-no-cycle-card__icon"><CircleAlert size={21} /></div><div><div className="lb-eyebrow">ÉTAT DU CLASSEMENT</div><h2>Résultats indisponibles.</h2><p>{error ? `${error}. Aucun participant ni cycle n’est supposé.` : 'Le service ne fournit aucune donnée. Aucun participant ni cycle n’est supposé.'}</p></div></section>
+            : displayedContest ? <section className="lb-live-summary" aria-label={`Résumé ${periodLabel}`}>
+              <div className="lb-live-summary__main"><span className="lb-eyebrow">{synthetic ? 'COMPTEUR SYNTHÉTIQUE' : selectedCycle === 'current' ? 'COMPTEUR SERVEUR' : 'ARCHIVE FINALE'}</span><strong>{numberFormat.format(displayedContest.validatedAds)} <small>/ {numberFormat.format(displayedContest.goalAds)}</small></strong><span>{numberFormat.format(displayedContest.goalAds)} vidéos prévues par objectif</span></div>
+              <div className="lb-live-summary__progress" role="progressbar" aria-label="Progression de l’objectif configuré" aria-valuemin={0} aria-valuemax={displayedContest.goalAds} aria-valuenow={displayedContest.validatedAds} aria-valuetext={progress === null ? 'Progression indisponible' : `${Math.round(progress)} %`}><span style={{ width: `${progress ?? 0}%` }} /></div>
+              <div className="lb-live-summary__foot"><span><ShieldCheck size={14} /> {synthetic ? 'Fixture de démonstration, non réelle.' : 'Seules les confirmations serveur sont comptées.'}</span>{displayedContest.phase === 'finalized' && <span>Finalisé le {formattedDate(displayedContest.finalizedAt)}</span>}</div>
+            </section> : <section className="lb-no-cycle-card"><div className="lb-no-cycle-card__icon"><Trophy size={22} /></div><div><div className="lb-eyebrow">AUCUN CYCLE OUVERT</div><h2>Le classement n’est pas actif.</h2><p>Aucune progression ni participant réel n’est affiché sans données de cycle servies.</p></div></section>}
 
-        {!contest ? initialLoading ? <section className="lb-no-cycle-card lb-no-cycle-card--state lb-no-cycle-card--loading" role="status">
-          <div className="lb-no-cycle-card__icon"><RefreshCw size={21}/></div>
-          <div><div className="lb-eyebrow">CLASSEMENT · CHARGEMENT</div><h2>Lecture des résultats du serveur.</h2><p>Le cycle et les rangs apparaîtront après réception des données persistantes.</p></div>
-        </section> : initialUnavailable ? <section className="lb-no-cycle-card lb-no-cycle-card--state lb-no-cycle-card--error" role="alert">
-          <div className="lb-no-cycle-card__icon"><CircleAlert size={21}/></div>
-          <div><div className="lb-eyebrow">ÉTAT DU CLASSEMENT</div><h2>Les résultats ne sont pas disponibles.</h2><p>{error || 'Le service n’a fourni aucune donnée.'} Aucun participant, cycle ou résultat n’est supposé.</p></div>
-        </section> : <section className="lb-no-cycle-card">
-          <div className="lb-no-cycle-card__icon"><Trophy size={24}/></div>
-          <div><div className="lb-eyebrow">AUCUN CYCLE OUVERT</div><h2>Le compteur démarrera après une activation explicite.</h2><p>Un objectif de {numberFormat.format(LEADERBOARD_GOAL_ADS)} publicités vidéo validées est prévu par cycle. Le total reste vide tant qu’aucune activité réelle n’a été reçue et vérifiée.</p></div>
-          <div className="lb-no-cycle-card__goal"><span>OBJECTIF PRÉVU</span><strong>{numberFormat.format(LEADERBOARD_GOAL_ADS)}</strong><small>publicités vidéo</small></div>
-        </section> : <>
-          <section className={`lb-goal-card${progress?.isComplete ? ' lb-goal-card--complete' : ''}${progress?.isNearGoal ? ' lb-goal-card--near' : ''}`} aria-label="Progression de l’objectif collectif">
-            <div className="lb-goal-card__top"><div><div className="lb-eyebrow">{syntheticPreview ? 'OBJECTIF FICTIF · DÉMONSTRATION' : `OBJECTIF COLLECTIF · CYCLE #${String(contest.cycleNumber).padStart(4, '0')}`}</div><div className="lb-goal-title">{numberFormat.format(contest.goalAds)} <span>{syntheticPreview ? 'publicités vidéo de démonstration' : 'publicités vidéo validées'}</span></div></div><div className="lb-objective-mark"><span>{syntheticPreview ? 'FICTIF' : 'OBJECTIF'}</span><strong>TC<span>↗</span></strong></div></div>
-            <div className="lb-goal-stats"><div><span>{syntheticPreview ? 'COMPTEUR FICTIF' : 'COMPTEUR SERVEUR'}</span><strong>{numberFormat.format(progress?.validatedAds ?? 0)} <small>/ {numberFormat.format(contest.goalAds)}</small></strong></div><div><span>PROGRESSION</span><strong>{progress?.roundedPercentage ?? 0}<small>%</small></strong></div><div><span>{syntheticPreview ? 'ÉCART FICTIF' : 'AVANT LA FIN'}</span><strong>{numberFormat.format(progress?.remainingAds ?? contest.goalAds)} <small>{syntheticPreview ? 'publicités fictives restantes' : 'vidéos restantes'}</small></strong></div></div>
-            <div className="lb-progress-wrap"><div className="lb-progress" role="progressbar" aria-label="Progression des publicités vidéo validées" aria-valuemin={0} aria-valuemax={contest.goalAds} aria-valuenow={progress?.validatedAds ?? 0} aria-valuetext={`${progress?.roundedPercentage ?? 0} % de l’objectif`}><div className="lb-progress__fill" style={{ width: `${progress?.percentage ?? 0}%` }} /></div><div className="lb-progress-labels"><span>0</span><span>{numberFormat.format(contest.goalAds)}</span></div></div>
-            <div className="lb-goal-footer"><span className="lb-goal-message"><ShieldCheck size={15}/> {syntheticPreview ? 'Aucun événement vidéo réel n’alimente ce compteur fictif.' : 'Compteur alimenté uniquement par des événements vidéo validés côté serveur.'}</span><span className="lb-cycle-time"><CalendarClock size={14}/>{reviewText}</span></div>
-          </section>
+        {topThree.length > 0 && <section className="lb-podium-section lb-podium-section--compact"><div className="lb-section-heading"><div><div className="lb-eyebrow">{synthetic ? 'PODIUM SYNTHÉTIQUE' : 'PREMIÈRES POSITIONS'}</div><h2>{selectedCycle === 'current' ? 'Les premières places' : 'Podium archivé'}</h2></div><span>{synthetic ? 'Aucun participant réel' : 'Sélectionnez un rang pour le consulter'}</span></div><div className={`lb-podium${topThree.length === 1 ? ' lb-podium--single' : topThree.length === 2 ? ' lb-podium--double' : ''}`}>{[topThree[1], topThree[0], topThree[2]].map((row) => row && <button type="button" className={`lb-podium-card lb-podium-card--${row.position}${selectedPosition === row.position ? ' is-selected' : ''}`} key={row.position} aria-pressed={selectedPosition === row.position} onClick={() => setSelectedPosition(row.position)}><span className="lb-podium-card__top"><span className="lb-medal"><Medal size={16} /></span><span className="lb-podium-card__rank">{row.position === 1 ? <Crown size={17} /> : `0${row.position}`}</span></span><span className="lb-podium-card__label">{row.position === 1 ? '1RE PLACE' : `${row.position}E PLACE`}</span><strong className="lb-podium-card__name">{row.pseudonym}</strong><span className="lb-podium-card__ads">{numberFormat.format(row.validatedAds)} vidéos validées</span><span className="lb-podium-card__reward"><small>Barème indicatif · non financé</small><strong>{euro(row.rewardCents)}</strong></span></button>)}</div></section>}
 
-          <section className="lb-prize-condition"><span className="lb-prize-condition__icon"><CircleAlert size={17}/></span><div><strong>Montants indicatifs — aucune récompense disponible</strong><p>À la clôture, le modèle classe les {numberFormat.format(REWARD_WINNER_COUNT)} participants distincts admissibles les mieux placés; il faut au moins {numberFormat.format(REWARD_WINNER_COUNT)} personnes avec une vidéo validée, sinon la finalisation reste suspendue. Le barème totalise <b>{euro(PRIZE_BUDGET_CENTS)}</b>, mais il n’est ni financé ni dû. Un financement intégral vérifié, la revue humaine et les règles applicables restent requis avant toute annonce ou paiement.</p></div><span className="lb-budget-pill">Aucun paiement activé</span></section>
+        <section className="lb-table-section lb-interactive-ranking" aria-labelledby="ranking-table-title">
+          <div className="lb-interactive-ranking__heading"><div><div className="lb-eyebrow">CONSULTATION DES RANGS</div><h2 id="ranking-table-title">{selectedCycle === 'current' ? 'Classement disponible' : 'Archive du cycle'}</h2><p>{synthetic ? 'Chaque pseudo et compteur est fictif.' : 'Recherche et tri portent uniquement sur les lignes reçues.'}</p></div></div>
+          <div className="lb-ranking-controls">
+            <label className="lb-ranking-select"><span>Période</span><select value={selectedCycle} onChange={(event) => { setSelectedCycle(event.target.value); setSelectedPosition(null); }} aria-label="Choisir une période de classement">
+              <option value="current">Cycle actuel{currentContest ? ` · #${String(currentContest.cycleNumber).padStart(4, '0')}` : ' · aucun cycle'}</option>
+              {history.map((cycle) => <option key={cycle.id} value={cycle.id}>Archive · cycle #{String(cycle.cycleNumber).padStart(4, '0')}</option>)}
+            </select></label>
+            <label className="lb-search"><Search size={16} aria-hidden="true" /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher un pseudo" aria-label="Rechercher parmi les participants affichés" /></label>
+            <label className="lb-ranking-select"><span>Trier par</span><select value={sort} onChange={(event) => setSort(event.target.value as SortMode)} aria-label="Trier le classement">
+              <option value="position">Position</option><option value="videos">Vidéos validées</option><option value="name">Pseudo A–Z</option>
+            </select></label>
+          </div>
+          <RankingTable rows={visibleRows} selectedPosition={selectedPosition} onSelect={setSelectedPosition} synthetic={synthetic} />
+          {selectedRow && <aside className="lb-selected-rank" aria-live="polite"><span className={`lb-position lb-position--${selectedRow.position <= 3 ? selectedRow.position : 'other'}`}>{String(selectedRow.position).padStart(2, '0')}</span><span><small>POSITION CONSULTÉE {synthetic ? '· SYNTHÉTIQUE' : ''}</small><strong>{selectedRow.pseudonym}</strong></span><span>{numberFormat.format(selectedRow.validatedAds)} vidéos · {euro(selectedRow.rewardCents)} indicatifs, non financés</span><button type="button" aria-label="Effacer la sélection de rang" onClick={() => setSelectedPosition(null)}>×</button></aside>}
+          {data && !sourceRows.length && selectedCycle !== 'current' && <p className="lb-history-empty">Aucun rang n’est archivé pour cette période.</p>}
+          {data && history.length === 0 && <p className="lb-no-archive">Aucune archive n’est disponible dans les données reçues.</p>}
+        </section>
 
-          <section className="lb-podium-section"><div className="lb-section-heading"><div><div className="lb-eyebrow">{syntheticPreview ? 'PODIUM DE DÉMONSTRATION' : 'LES TROIS PREMIÈRES PLACES'}</div><h2>{syntheticPreview ? 'Rangs fictifs du cycle.' : 'Le podium du cycle'}</h2></div><span>{syntheticPreview ? 'Aucun classement réel' : contest.phase === 'provisional' ? 'Résultats provisoires · revue humaine' : contest.phase === 'finalized' ? 'Résultats définitifs' : 'Classement en cours'}</span></div>
-            {!topThree.length ? <div className="lb-history-empty">Le podium apparaîtra après les premières activités validées.</div> : <div className={`lb-podium${topThree.length === 1 ? ' lb-podium--single' : topThree.length === 2 ? ' lb-podium--double' : ''}`}>{[topThree[1], topThree[0], topThree[2]].map((row) => row && <article className={`lb-podium-card lb-podium-card--${row.position}`} key={row.position}><div className="lb-podium-card__top"><span className="lb-medal"><Medal size={16}/></span><span className="lb-podium-card__rank">{row.position === 1 ? <Crown size={17}/> : `0${row.position}`}</span></div><span className="lb-podium-card__label">{row.position === 1 ? 'PREMIÈRE PLACE' : `${row.position}e PLACE`}</span><strong className="lb-podium-card__name">{row.pseudonym}</strong><span className="lb-podium-card__ads">{numberFormat.format(row.validatedAds)} publicités vidéo</span><div className="lb-podium-card__reward"><span>Barème indicatif, non financé</span><strong>{euro(getPrizeForRank(row.position))}</strong></div><div className="lb-podium-card__base" aria-hidden="true" /></article>)}</div>}
-          </section>
+        <details className="lb-rules-disclosure"><summary><span><ShieldCheck size={16} /> Règles du classement</span><span>Ouvrir <ArrowDown size={14} /></span></summary><div><p>Les égalités sont départagées par l’horodatage de validation, puis par un identifiant stable. L’objectif atteint ouvre une revue de 24 heures; une validation humaine et un financement vérifié restent nécessaires avant une finalisation.</p><Link to="/app/recompenses">Comprendre les conditions de récompense <ArrowRight size={14} /></Link></div></details>
 
-          <section className="lb-table-section"><div className="lb-section-heading lb-section-heading--table"><div><div className="lb-eyebrow">POSITIONS 4 À 100</div><h2>{syntheticPreview ? 'Classement fictif complet' : 'Le classement complet'}</h2><p>{syntheticPreview ? `${rows.filter((row) => row.position >= 4).length} rangs synthétiques générés pour l’aperçu; ils ne représentent pas des participants réels.` : `${rows.filter((row) => row.position >= 4).length} rangs au-delà du podium, servis par l’API persistante. Égalités : horodatage de validation puis identifiant stable.`}</p></div><label className="lb-search"><Search size={16}/><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher un pseudo" aria-label="Rechercher un pseudo parmi les rangs 4 à 100"/></label></div><RankingTable rows={rows} search={search} excludeTopThree/></section>
-        </>}
-
-        <section className="lb-history-section"><div className="lb-section-heading"><div><div className="lb-eyebrow">{syntheticPreview ? 'HISTORIQUE SYNTHÉTIQUE' : 'ARCHIVES PERSISTANTES'}</div><h2>Cycles précédents</h2><p>{syntheticPreview ? 'Aucune archive fictive n’est incluse dans cet aperçu.' : 'Uniquement les snapshots finaux conservés en base serveur.'}</p></div><span className="lb-history-total">{data ? `${history.length} cycle${history.length === 1 ? '' : 's'}` : initialLoading ? 'Chargement…' : 'Indisponible'}</span></div>{!data ? initialLoading ? <div className="lb-history-empty" role="status"><RefreshCw size={16}/> Lecture des archives serveur…</div> : <div className="lb-history-empty" role="note"><CircleAlert size={16}/>Les archives serveur ne sont pas disponibles. Aucun décompte n’est affiché.</div> : !history.length ? <div className="lb-history-empty">{syntheticPreview ? 'Aucun cycle de démonstration antérieur.' : 'Aucun cycle finalisé n’est enregistré.'}</div> : <div className="lb-history-list">{history.map((previous) => <details className="lb-history-card" key={previous.id}><summary><span className="lb-history-number">#{String(previous.cycleNumber).padStart(4, '0')}</span><span className="lb-history-summary"><strong>Classement final</strong><small>Clôturé le {formattedDate(previous.finalizedAt)} · {previous.rows.length} rangs archivés</small></span><span className="lb-history-expand">Voir les résultats <ArrowDown size={14}/></span></summary><RankingTable rows={previous.rows}/></details>)}</div>}</section>
-
-        <footer className="lb-disclaimer"><CircleHelp size={14}/><span>Le barème reste indicatif et ne prouve ni revenu ni trésorerie. Les paiements sont désactivés. En cas de différence, une revue humaine doit précéder toute décision définitive.</span></footer>
+        <footer className="lb-disclaimer"><ShieldCheck size={14} /><span>Les montants sont indicatifs. Un rang ou un barème ne prouve ni revenu, ni trésorerie, ni paiement disponible.</span></footer>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 # Aperçu interactif — données synthétiques uniquement
 
-Ce parcours sert à tester l’interface admin sans fournisseur, revenu, justificatif, bénéficiaire ou paiement réel. Le bandeau jaune `ENVIRONNEMENT DE TEST · DONNÉES 100 % SYNTHÉTIQUES` est affiché sur toutes les pages de cette instance. Ne retire pas ce bandeau et ne saisis aucune donnée personnelle ou bancaire.
+Ce parcours **local uniquement** sert à tester l’interface admin sans fournisseur, revenu, justificatif, bénéficiaire ou paiement réel. Il crée deux comptes administrateur de test et des fixtures financières synthétiques : il ne doit pas être copié sur une instance Internet ni utilisé pour la démo membre privée. Pour cette dernière, suis [`private-demo-deployment.md`](private-demo-deployment.md), qui n’ajoute aucun compte admin et n’écrit pas les rangs synthétiques dans SQLite. Le bandeau jaune `ENVIRONNEMENT DE TEST · DONNÉES 100 % SYNTHÉTIQUES` est affiché sur toutes les pages de cette instance locale. Ne retire pas ce bandeau et ne saisis aucune donnée personnelle ou bancaire.
 
 ## Lancer un nouvel environnement temporaire
 
@@ -25,10 +25,10 @@ Dans un autre terminal, démarrer l’interface avec son proxy vers cette API :
 
 ```bash
 TAKECASH_VITE_API_TARGET=http://127.0.0.1:3002 VITE_SYNTHETIC_PREVIEW=true \
-npm run dev -- --port 5174
+npm run dev:arena -- --port 5174
 ```
 
-Vite écoute sur `0.0.0.0`; le navigateur utilise `/api` sur la même origine. L’API reste liée à `127.0.0.1` et n’est pas appelée directement par le navigateur.
+Le script Arena lie Vite à `0.0.0.0` pour que son proxy puisse le joindre; seuls les hôtes du suffixe `.e2b.app` sont ajoutés à la liste Vite, les autres sont refusés. Le navigateur utilise `/api` sur la même origine. L’API reste liée à `127.0.0.1` et n’est pas appelée directement par le navigateur. Pour une démo strictement locale hors proxy Arena, utiliser `npm run dev -- --port 5174` à la place.
 
 ## Scénarios visibles
 

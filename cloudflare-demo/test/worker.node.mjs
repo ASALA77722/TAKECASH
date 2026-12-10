@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { handleApiRequest } from '../worker/api.mjs';
 import worker from '../worker/index.mjs';
@@ -30,21 +30,15 @@ test('public ranking is fixed, deterministic and marked synthetic', async () => 
   assert.ok(body.current.validatedAds < body.current.goalAds);
 });
 
-test('public profile and history endpoints contain no real identity or activity', async () => {
+test('public profile and history endpoints expose no account identity or activity', async () => {
   const profile = await getJson('/api/auth/me');
   const current = await getJson('/api/leaderboard/current');
   const history = await getJson('/api/video/history?limit=200');
 
   assert.equal(profile.body.syntheticPreview, true);
-  assert.deepEqual(profile.body.user, {
-    id: 'synthetic-demo-member-001',
-    pseudonym: 'SYNTHÉTIQUE · MEMBRE DÉMO',
-    role: 'member',
-  });
-  assert.equal(Object.hasOwn(profile.body.user, 'email'), false);
+  assert.equal(profile.body.user, null);
   assert.equal(current.body.syntheticPreview, true);
-  assert.equal(current.body.currentUser.position, 13);
-  assert.equal(current.body.currentUser.pseudonym, profile.body.user.pseudonym);
+  assert.equal(current.body.currentUser, null);
   assert.deepEqual(current.body.activity, []);
   assert.equal(history.body.syntheticPreview, true);
   assert.deepEqual(history.body.attempts, []);
@@ -123,4 +117,22 @@ test('Vite isolates build variables and does not load repository .env files', ()
   assert.match(config, /allowedHosts: \['\.e2b\.app'/);
   assert.match(config, /host: '0\.0\.0\.0'/);
   assert.doesNotMatch(config, /mergeConfig|baseConfig|process\.env/);
+});
+
+test('Cloudflare npm builds use the synchronized repository-root manifest and lockfile', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  const lock = JSON.parse(readFileSync(new URL('../../package-lock.json', import.meta.url), 'utf8'));
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+
+  assert.equal(lock.lockfileVersion, 3);
+  assert.equal(lock.name, manifest.name);
+  assert.equal(lock.version, manifest.version);
+  assert.deepEqual(lock.packages[''].dependencies, manifest.dependencies);
+  assert.deepEqual(lock.packages[''].devDependencies, manifest.devDependencies);
+  assert.deepEqual(lock.packages[''].engines, manifest.engines);
+  assert.equal(existsSync(new URL('../package.json', import.meta.url)), false);
+  assert.equal(existsSync(new URL('../package-lock.json', import.meta.url)), false);
+  assert.equal(manifest.scripts['build:cloudflare'], 'tsc -b && vite build --config cloudflare-demo/vite.config.mjs');
+  assert.match(readme, /répertoire de travail doit être la racine du dépôt/);
+  assert.match(readme, /npm ci --prefix \.\. && npm run build:cloudflare --prefix \.\./);
 });

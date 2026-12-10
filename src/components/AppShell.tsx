@@ -21,12 +21,16 @@ import { Logo, ThemeToggle } from './UI';
 
 const memberLinks = [
   { to: '/app', label: 'Accueil', icon: LayoutDashboard, end: true },
-  { to: '/app/gagner', label: 'Vidéos', icon: Video },
+  { to: '/app/gagner', label: 'Vidéos', icon: Video, featured: true },
   { to: '/app/classement', label: 'Classement', icon: Trophy },
   { to: '/app/recompenses', label: 'Récompenses', icon: Gift },
   { to: '/app/historique', label: 'Historique', icon: History },
   { to: '/app/profil', label: 'Profil', icon: UserRound },
 ];
+
+// Keep the five most-used destinations legible on small touch screens. The full
+// navigation (including the history) remains available from the mobile drawer.
+const mobileQuickLinks = memberLinks.filter(({ to }) => to !== '/app/historique');
 
 const secondaryLinks = [
   { to: '/app/portefeuille', label: 'Portefeuille', icon: WalletCards },
@@ -54,7 +58,7 @@ function NavigationLinks({ onNavigate, collapsed = false, syntheticPreview = fal
   return (
     <nav aria-label="Navigation principale" className="side-nav">
       <span className="side-nav__group-label">{syntheticPreview ? 'TAKECASH · DÉMO' : 'ESPACE MEMBRE'}</span>
-      {memberLinks.map(({ to, label, icon: Icon, end }) => (
+      {memberLinks.map(({ to, label, icon: Icon, end, featured }) => (
         <NavLink
           key={to}
           to={to}
@@ -62,13 +66,18 @@ function NavigationLinks({ onNavigate, collapsed = false, syntheticPreview = fal
           onClick={onNavigate}
           aria-label={collapsed ? label : undefined}
           title={collapsed ? label : undefined}
-          className={({ isActive }) => `side-nav__link${isActive ? ' is-active' : ''}`}
+          className={({ isActive }) => `side-nav__link${isActive ? ' is-active' : ''}${featured ? ' side-nav__link--featured' : ''}`}
         >
           <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
           <span>{label}</span>
+          {featured && <span className="side-nav__featured-badge">À explorer</span>}
         </NavLink>
       ))}
-      <details key={secondaryActive ? 'secondary-active' : 'primary-active'} className="side-nav__more" open={secondaryActive || undefined}>
+      <details
+        key={secondaryActive ? 'secondary-active' : 'primary-active'}
+        className="side-nav__more"
+        open={secondaryActive || collapsed || undefined}
+      >
         <summary className={`side-nav__more-trigger${secondaryActive ? ' is-active' : ''}`} aria-label={collapsed ? (secondaryActive ? 'Autres rubriques, rubrique active' : 'Ouvrir les autres rubriques') : undefined} title={collapsed ? 'Autres rubriques' : undefined}>
           <Menu size={18} strokeWidth={1.8} aria-hidden="true" />
           <span>Autres rubriques</span>
@@ -80,6 +89,8 @@ function NavigationLinks({ onNavigate, collapsed = false, syntheticPreview = fal
               key={to}
               to={to}
               onClick={onNavigate}
+              aria-label={collapsed ? label : undefined}
+              title={collapsed ? label : undefined}
               className={({ isActive }) => `side-nav__link side-nav__link--secondary${isActive ? ' is-active' : ''}`}
             >
               <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
@@ -213,10 +224,6 @@ export function AppShell() {
           <div className="app-topbar__actions">
             <span className="topbar-preview-label"><span /> {syntheticPreview ? 'APERÇU PUBLIC' : 'PRÉ-LANCEMENT'}</span>
             <ThemeToggle />
-            <NavLink className="topbar-profile-link" to="/app/profil" aria-label="Ouvrir le profil">
-              <span className="topbar-profile-link__mark"><UserRound size={17} /></span>
-              <span>Profil</span>
-            </NavLink>
           </div>
         </header>
 
@@ -251,10 +258,17 @@ export function AppShell() {
       </div>
 
       <nav className="mobile-bottom-nav" aria-label="Navigation rapide">
-        {memberLinks.map(({ to, label, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end} aria-label={label} className={({ isActive }) => `mobile-bottom-nav__item${isActive ? ' is-active' : ''}`}>
+        {mobileQuickLinks.map(({ to, label, icon: Icon, end, featured }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            aria-label={label}
+            title={label}
+            className={({ isActive }) => `mobile-bottom-nav__item${isActive ? ' is-active' : ''}${featured ? ' mobile-bottom-nav__item--featured' : ''}`}
+          >
             <Icon size={18} aria-hidden="true" />
-            <span>{label === 'Récompenses' ? 'Récomp.' : label}</span>
+            <span>{label}</span>
           </NavLink>
         ))}
       </nav>
