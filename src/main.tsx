@@ -5,6 +5,7 @@ import App from './App';
 import { ThemeProvider } from './components/ThemeProvider';
 import './styles.css';
 import './leaderboard.css';
+import './redesign.css';
 import '@fontsource-variable/manrope';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

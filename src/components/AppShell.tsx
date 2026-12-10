@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
@@ -20,19 +21,22 @@ import { Logo, ThemeToggle } from './UI';
 
 const memberLinks = [
   { to: '/app', label: 'Accueil', icon: LayoutDashboard, end: true },
-  { to: '/app/gagner', label: 'Publicités', icon: Video },
+  { to: '/app/gagner', label: 'Vidéos', icon: Video },
   { to: '/app/classement', label: 'Classement', icon: Trophy },
   { to: '/app/recompenses', label: 'Récompenses', icon: Gift },
-  { to: '/app/portefeuille', label: 'Portefeuille', icon: WalletCards },
-  { to: '/app/parrainage', label: 'Parrainage', icon: UserPlus },
   { to: '/app/historique', label: 'Historique', icon: History },
   { to: '/app/profil', label: 'Profil', icon: UserRound },
+];
+
+const secondaryLinks = [
+  { to: '/app/portefeuille', label: 'Portefeuille', icon: WalletCards },
+  { to: '/app/parrainage', label: 'Parrainage', icon: UserPlus },
   { to: '/app/assistance', label: 'Aide', icon: CircleHelp },
 ];
 
 const pageTitles: Record<string, string> = {
   '/app': 'Accueil',
-  '/app/gagner': 'Publicités',
+  '/app/gagner': 'Vidéos',
   '/app/classement': 'Classement',
   '/app/recompenses': 'Récompenses',
   '/app/portefeuille': 'Portefeuille',
@@ -44,9 +48,12 @@ const pageTitles: Record<string, string> = {
 };
 
 function NavigationLinks({ onNavigate, collapsed = false, syntheticPreview = false }: { onNavigate?: () => void; collapsed?: boolean; syntheticPreview?: boolean }) {
+  const location = useLocation();
+  const secondaryActive = secondaryLinks.some(({ to }) => location.pathname === to || location.pathname.startsWith(`${to}/`));
+
   return (
     <nav aria-label="Navigation principale" className="side-nav">
-      <span className="side-nav__group-label">{syntheticPreview ? 'APERÇU TAKECASH' : 'ESPACE MEMBRE'}</span>
+      <span className="side-nav__group-label">{syntheticPreview ? 'TAKECASH · DÉMO' : 'ESPACE MEMBRE'}</span>
       {memberLinks.map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}
@@ -61,6 +68,26 @@ function NavigationLinks({ onNavigate, collapsed = false, syntheticPreview = fal
           <span>{label}</span>
         </NavLink>
       ))}
+      <details key={secondaryActive ? 'secondary-active' : 'primary-active'} className="side-nav__more" open={secondaryActive || undefined}>
+        <summary className={`side-nav__more-trigger${secondaryActive ? ' is-active' : ''}`} aria-label={collapsed ? (secondaryActive ? 'Autres rubriques, rubrique active' : 'Ouvrir les autres rubriques') : undefined} title={collapsed ? 'Autres rubriques' : undefined}>
+          <Menu size={18} strokeWidth={1.8} aria-hidden="true" />
+          <span>Autres rubriques</span>
+          <ChevronDown className="side-nav__more-chevron" size={15} aria-hidden="true" />
+        </summary>
+        <div className="side-nav__more-list">
+          {secondaryLinks.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              onClick={onNavigate}
+              className={({ isActive }) => `side-nav__link side-nav__link--secondary${isActive ? ' is-active' : ''}`}
+            >
+              <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </div>
+      </details>
     </nav>
   );
 }
@@ -224,16 +251,12 @@ export function AppShell() {
       </div>
 
       <nav className="mobile-bottom-nav" aria-label="Navigation rapide">
-        {memberLinks.slice(0, 4).map(({ to, label, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end} className={({ isActive }) => `mobile-bottom-nav__item${isActive ? ' is-active' : ''}`}>
+        {memberLinks.map(({ to, label, icon: Icon, end }) => (
+          <NavLink key={to} to={to} end={end} aria-label={label} className={({ isActive }) => `mobile-bottom-nav__item${isActive ? ' is-active' : ''}`}>
             <Icon size={18} aria-hidden="true" />
-            <span>{label}</span>
+            <span>{label === 'Récompenses' ? 'Récomp.' : label}</span>
           </NavLink>
         ))}
-        <button type="button" className={`mobile-bottom-nav__item${menuOpen ? ' is-active' : ''}`} onClick={() => setMenuOpen(true)} aria-label="Ouvrir les autres rubriques" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="mobile-menu-dialog">
-          <Menu size={18} aria-hidden="true" />
-          <span>Plus</span>
-        </button>
       </nav>
     </div>
   );

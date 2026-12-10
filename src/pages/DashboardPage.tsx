@@ -2,74 +2,37 @@ import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
-  BadgeCheck,
   CircleAlert,
-  Clock3,
-  FileClock,
   Gift,
   LockKeyhole,
+  ShieldCheck,
   Trophy,
   UserRound,
-  Users,
   Video,
+  WalletCards,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { AnimatedNumber } from '../components/AnimatedNumber';
-import { EmptyPanel, ProgressTrack, SignalTag, StatTile, SurfaceHeading } from '../components/PlatformUI';
-import { PreviewNotice } from '../components/UI';
-import { calculateProgress, LEADERBOARD_GOAL_ADS, PRIZE_BUDGET_CENTS, REWARD_WINNER_COUNT } from '../domain/leaderboard';
+import { ProgressTrack, SignalTag } from '../components/PlatformUI';
+import { calculateProgress, LEADERBOARD_GOAL_ADS, REWARD_WINNER_COUNT } from '../domain/leaderboard';
 import { ApiError, apiRequest } from '../lib/api';
 import { usePublicLeaderboard } from '../hooks/usePublicLeaderboard';
 
 type AccountSummary = { id: string; pseudonym: string | null; role: 'member' | 'admin' };
-type PersonalPosition = { position: number; pseudonym: string; validatedAds: number } | null;
-type PersonalLeaderboardResponse = { current: { cycleNumber: number } | null; currentUser: PersonalPosition; activity: Array<{ id: string; at: string }> };
-type RecentAttempt = {
-  id: string;
-  state: 'started' | 'completed' | 'validated' | 'rejected' | 'cancelled';
-  startedAt: string;
-  completedAt: string | null;
-  validatedAt: string | null;
-  rejectedAt: string | null;
-  cancelledAt: string | null;
-  cycleNumber: number | null;
-  corrected: number;
+type PersonalLeaderboardResponse = {
+  current: { cycleNumber: number } | null;
+  currentUser: { position: number; pseudonym: string; validatedAds: number } | null;
 };
-type RecentHistoryResponse = { attempts: RecentAttempt[] };
-type MemberState = 'loading' | 'anonymous' | 'ready' | 'error';
+type PersonalState = 'loading' | 'anonymous' | 'ready' | 'unavailable';
 
 const numberFormat = new Intl.NumberFormat('fr-FR');
-const currencyFormat = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
-const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
-
-function euro(cents: number) { return currencyFormat.format(cents / 100); }
-function formattedDate(value: string) {
-  const timestamp = new Date(value);
-  return Number.isFinite(timestamp.getTime()) ? dateFormat.format(timestamp) : 'Date indisponible';
-}
-function initials(value: string) {
-  const parts = value.trim().split(/\s+/).slice(0, 2);
-  return parts.map((part) => part.charAt(0).toLocaleUpperCase('fr-FR')).join('') || 'TC';
-}
-function attemptDate(attempt: RecentAttempt) {
-  return attempt.validatedAt ?? attempt.rejectedAt ?? attempt.cancelledAt ?? attempt.completedAt ?? attempt.startedAt;
-}
-function attemptLabel(attempt: RecentAttempt) {
-  if (attempt.state === 'validated' && !attempt.corrected) return { label: 'Validée par le serveur', tone: 'positive' as const };
-  if (attempt.state === 'validated') return { label: 'Validée · correction enregistrée', tone: 'warning' as const };
-  if (attempt.state === 'completed') return { label: 'Terminée · contrôle attendu', tone: 'warning' as const };
-  if (attempt.state === 'rejected') return { label: 'Refusée · non comptée', tone: 'danger' as const };
-  if (attempt.state === 'cancelled') return { label: 'Annulée · non comptée', tone: 'neutral' as const };
-  return { label: 'Commencée · non comptée', tone: 'neutral' as const };
-}
 
 export function DashboardPage() {
   const syntheticPreview = import.meta.env.VITE_SYNTHETIC_PREVIEW === 'true';
   const { data, loading, error } = usePublicLeaderboard();
-  const [account, setAccount] = useState<AccountSummary | null>(null);
-  const [personal, setPersonal] = useState<PersonalLeaderboardResponse | null>(null);
-  const [recentAttempts, setRecentAttempts] = useState<RecentAttempt[]>([]);
-  const [memberState, setMemberState] = useState<MemberState>('loading');
+  const [personal, setPersonal] = useState<PersonalLeaderboardResponse['currentUser']>(null);
+  const [memberState, setMemberState] = useState<PersonalState>('loading');
+  const [profileName, setProfileName] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -77,195 +40,112 @@ export function DashboardPage() {
       try {
         const session = await apiRequest<{ user: AccountSummary | null }>('/auth/me');
         if (!active) return;
-        setAccount(session.user);
         if (!session.user) {
           setMemberState('anonymous');
           return;
         }
-
-        const [positionResult, historyResult] = await Promise.allSettled([
-          apiRequest<PersonalLeaderboardResponse>('/leaderboard/current'),
-          apiRequest<RecentHistoryResponse>('/video/history?limit=5'),
-        ]);
+        if (!syntheticPreview) setProfileName(session.user.pseudonym?.trim() ?? '');
+        const ranking = await apiRequest<PersonalLeaderboardResponse>('/leaderboard/current');
         if (!active) return;
-        if (positionResult.status === 'fulfilled') setPersonal(positionResult.value);
-        if (historyResult.status === 'fulfilled') setRecentAttempts(historyResult.value.attempts ?? []);
-        const rejected = [positionResult, historyResult].filter((result) => result.status === 'rejected');
-        const unauthorized = rejected.some((result) => result.status === 'rejected'
-          && result.reason instanceof ApiError && result.reason.status === 401);
-        if (unauthorized) {
-          setMemberState('anonymous');
-        } else if (rejected.length > 0) {
-          setMemberState('error');
-        } else {
-          setMemberState('ready');
-        }
-      } catch {
-        if (active) setMemberState('error');
+        setPersonal(ranking.currentUser ?? null);
+        setMemberState('ready');
+      } catch (requestError) {
+        if (!active) return;
+        setMemberState(requestError instanceof ApiError && requestError.status === 401 ? 'anonymous' : 'unavailable');
       }
     })();
     return () => { active = false; };
-  }, []);
+  }, [syntheticPreview]);
 
   const contest = data?.current ?? null;
-  const cyclePending = loading && !data;
-  const cycleUnavailable = !data && Boolean(error);
   const progress = contest ? calculateProgress(contest.validatedAds, contest.goalAds) : null;
-  const rankingRows = data?.rows ?? [];
-  const topRows = rankingRows.filter((row) => row.position <= 3);
-  const personalPosition = personal?.currentUser ?? null;
-  const displayName = syntheticPreview ? null : account?.pseudonym?.trim() || null;
-  const phaseLabel = syntheticPreview ? 'Données fictives' : cyclePending ? 'Lecture serveur'
-    : cycleUnavailable ? 'Indisponible'
-      : contest?.phase === 'provisional' ? 'Revue humaine'
-        : contest?.phase === 'finalized' ? 'Cycle finalisé'
-          : contest ? 'Cycle en cours' : 'Aucun cycle actif';
+  const progressLoading = loading && !data;
+  const progressUnavailable = !loading && !data;
+  const displayRank = memberState === 'ready' && personal ? `#${personal.position}` : memberState === 'loading' ? '…' : '—';
+  const rankDetail = syntheticPreview
+    ? personal ? `${numberFormat.format(personal.validatedAds)} vidéos · donnée fictive` : 'Position synthétique indisponible'
+    : memberState === 'anonymous' ? 'Aucune session membre'
+      : memberState === 'unavailable' ? 'Classement du compte indisponible'
+        : personal ? `${numberFormat.format(personal.validatedAds)} vidéos validées` : 'Aucune position enregistrée';
 
   return (
-    <div className="page-stack dashboard-page">
-      <header className="dashboard-welcome">
+    <div className="home-page">
+      <header className="home-heading">
         <div>
-          <span className="dashboard-welcome__eyebrow"><span /> {syntheticPreview ? 'APERÇU PUBLIC' : 'ESPACE MEMBRE'}</span>
-          <h1>{syntheticPreview ? 'Explorer TAKECASH, sans données réelles.' : displayName ? `Bonjour, ${displayName}.` : 'Tout voir, sans rien deviner.'}</h1>
-          <p>{syntheticPreview ? 'Les profils, rangs et compteurs présentés dans cet aperçu sont fictifs.' : 'Le résumé du cycle, des règles et des activités enregistrées — en un seul regard.'}</p>
+          <span className="home-eyebrow"><span /> {syntheticPreview ? 'APERÇU TAKECASH' : 'ESPACE MEMBRE'}</span>
+          <h1>{profileName ? `Bonjour, ${profileName}.` : 'Ton espace, sans détour.'}</h1>
+          <p>Les repères essentiels, sans promesse ni chiffre inventé.</p>
         </div>
-        <Link className="dashboard-profile" to="/app/profil" aria-label="Ouvrir le profil et les paramètres">
-          <span className="dashboard-profile__avatar">{displayName ? initials(displayName) : <UserRound size={19} />}</span>
-          <span><small>{syntheticPreview ? 'PROFIL FICTIF' : 'VOTRE COMPTE'}</small><strong>{syntheticPreview ? 'Membre de démonstration' : displayName ?? 'Voir le profil'}</strong></span>
-          <ArrowUpRight size={16} />
-        </Link>
+        <SignalTag tone={syntheticPreview ? 'warning' : 'neutral'} dot>{syntheticPreview ? 'Données fictives' : 'Pré-lancement'}</SignalTag>
       </header>
 
-      <PreviewNotice compact />
-
-      {error && <div className="dashboard-api-alert" role="status"><CircleAlert size={16} /><span>{syntheticPreview ? 'Les données synthétiques ne sont pas disponibles pour le moment.' : 'Le classement collectif ne répond pas pour le moment. Aucun chiffre de démonstration n’est utilisé.'}</span></div>}
-
-      <section className="dashboard-cycle surface" aria-labelledby="dashboard-cycle-title">
-        <div className="dashboard-cycle__top">
-          <div>
-            <span className="dashboard-section-label"><Trophy size={14} /> {syntheticPreview ? 'CYCLE FICTIF · DONNÉES SYNTHÉTIQUES' : 'PROGRESSION DU CYCLE · BASE SERVEUR'}</span>
-            <h2 id="dashboard-cycle-title">{syntheticPreview ? `Cycle de démonstration #${String(contest?.cycleNumber ?? 1).padStart(4, '0')}` : cyclePending ? 'Lecture du cycle…' : cycleUnavailable ? 'Statut du cycle indisponible' : contest ? `Cycle #${String(contest.cycleNumber).padStart(4, '0')}` : 'Le prochain cycle n’est pas ouvert'}</h2>
-            <p>{syntheticPreview ? 'Les nombres et le profil du cycle sont des fixtures fictives. Aucun événement réel n’est reçu ni comptabilisé.' : cyclePending ? 'Lecture du statut et de la progression depuis le service de classement.' : cycleUnavailable ? 'Le serveur n’a pas répondu. La progression n’est pas supposée ni remplacée par une valeur de démonstration.' : contest ? 'Le compteur ne comprend que les événements vidéo validés et conservés par le serveur.' : 'Un cycle ne s’ouvre qu’après vérification et réservation intégrale du financement requis.'}</p>
+      <section className="home-hero-grid" aria-label="Solde et progression">
+        <article className="home-balance-card">
+          <div className="home-balance-card__top">
+            <span><WalletCards size={17} /> SOLDE DISPONIBLE</span>
+            <span className="home-balance-card__badge"><LockKeyhole size={13} /> NON ACTIVÉ</span>
           </div>
-          <SignalTag tone={contest?.phase === 'active' ? 'positive' : 'warning'} dot>{phaseLabel}</SignalTag>
-        </div>
-        <div className="dashboard-cycle__body">
-          <div className="dashboard-cycle__progress">
-            <div className="dashboard-cycle__numbers">
-              <strong>{loading && !data ? 'Chargement…' : contest ? <AnimatedNumber value={progress?.validatedAds ?? 0} /> : '—'}</strong>
-              <span>/ {numberFormat.format(contest?.goalAds ?? LEADERBOARD_GOAL_ADS)} {syntheticPreview ? 'publicités fictives' : 'vidéos validées'}</span>
-            </div>
-            <ProgressTrack
-              value={contest ? progress?.validatedAds ?? 0 : null}
-              max={contest?.goalAds ?? LEADERBOARD_GOAL_ADS}
-              label="Avancement de l’objectif"
-              valueLabel={contest ? `${progress?.roundedPercentage ?? 0} %` : undefined}
-            />
-            <p className="dashboard-cycle__footnote">{syntheticPreview ? 'Compteur fictif de démonstration; aucune vidéo réelle n’est comptée.' : contest ? `${numberFormat.format(progress?.remainingAds ?? contest.goalAds)} validations restantes` : cyclePending ? 'En attente des données de cycle du serveur.' : cycleUnavailable ? 'Progression non disponible pendant l’indisponibilité du service.' : 'Le compteur est arrêté tant qu’aucun cycle réel n’est actif.'}</p>
+          <div className="home-balance-card__main">
+            <p>Ton solde</p>
+            <strong>— <small>€</small></strong>
+            <span>Pas de solde utilisateur fourni par cette version.</span>
           </div>
-          <div className="dashboard-cycle__facts">
-            <div><span>{syntheticPreview ? 'PLACES FICTIVES' : 'PLACES PRÉVUES'}</span><strong>{numberFormat.format(REWARD_WINNER_COUNT)}</strong><small>{syntheticPreview ? 'barème de démonstration' : 'barème indicatif'}</small></div>
-            <div><span>{syntheticPreview ? 'BARÈME FICTIF' : 'BUDGET DU BARÈME'}</span><strong>{euro(PRIZE_BUDGET_CENTS)}</strong><small>non financé · non garanti</small></div>
-            <div><span>FINANCEMENT</span><SignalTag tone="warning" dot>Non confirmé</SignalTag><small>Aucun fonds déclaré disponible ici</small></div>
+          <div className="home-balance-card__actions">
+            <Link className="home-video-cta" to="/app/gagner"><Video size={17} /> Ouvrir les vidéos <ArrowRight size={16} /></Link>
+            <Link className="home-balance-card__link" to="/app/portefeuille">Détails du portefeuille <ArrowUpRight size={14} /></Link>
           </div>
-        </div>
-      </section>
-
-      <section className="dashboard-stat-grid" aria-label="Indicateurs du compte et du cycle">
-        <StatTile
-          label={syntheticPreview ? 'Vidéos fictives' : 'Vidéos validées'}
-          value={contest ? <AnimatedNumber value={progress?.validatedAds ?? 0} /> : '—'}
-          detail={syntheticPreview ? 'Valeur de démonstration' : contest ? 'Compteur courant du serveur' : cyclePending ? 'Lecture des données du cycle' : cycleUnavailable ? 'Progression indisponible' : 'Cycle inactif · aucun compteur'}
-          icon={<Video size={18} />}
-          tone="green"
-        />
-        <StatTile
-          label={syntheticPreview ? 'Rangs fictifs' : 'Rangs publiés'}
-          value={contest ? <AnimatedNumber value={rankingRows.length} /> : '—'}
-          detail={syntheticPreview ? 'Fixtures de classement' : contest ? 'Lignes renvoyées par l’API publique' : cyclePending ? 'Lecture de l’API publique' : cycleUnavailable ? 'Classement indisponible' : 'Aucun rang sans cycle actif'}
-          icon={<Users size={18} />}
-        />
-        <StatTile
-          label={syntheticPreview ? 'Position fictive' : 'Ta position'}
-          value={memberState === 'ready' && personalPosition ? `#${personalPosition.position}` : '—'}
-          detail={syntheticPreview ? personalPosition ? `${numberFormat.format(personalPosition.validatedAds)} publicités fictives` : 'Donnée synthétique indisponible'
-            : memberState === 'anonymous' ? 'Connexion requise pour cette donnée'
-              : memberState === 'ready' ? personalPosition ? `${numberFormat.format(personalPosition.validatedAds)} vidéos validées`
-                : personal?.current ? 'Aucune position enregistrée dans le cycle' : 'Aucun cycle actif'
-                : memberState === 'error' ? 'Service de compte indisponible' : 'Vérification de la session…'}
-          icon={<Trophy size={18} />}
-          tone="gold"
-        />
-        <StatTile
-          label={syntheticPreview ? 'Places fictives prévues' : 'Récompenses prévues'}
-          value={numberFormat.format(REWARD_WINNER_COUNT)}
-          detail={syntheticPreview ? 'Barème de démonstration · non payable' : 'Places du barème · attribution conditionnelle'}
-          icon={<Gift size={18} />}
-          tone="quiet"
-        />
-      </section>
-
-      <section className="dashboard-focus-grid">
-        <article className="surface dashboard-ranking-preview">
-          <SurfaceHeading
-            eyebrow={syntheticPreview ? 'CLASSEMENT · SYNTHÉTIQUE' : 'APERÇU DU CLASSEMENT'}
-            title={syntheticPreview ? 'Rangs de démonstration' : 'Les rangs publiés'}
-            description={syntheticPreview ? 'Rangs fictifs de démonstration; ils ne représentent aucun membre réel.' : cyclePending ? 'Lecture des résultats publiés côté serveur.' : cycleUnavailable ? 'Le serveur ne répond pas ; aucun participant ni résultat local n’est affiché.' : error && contest ? 'Dernière valeur reçue du serveur conservée ; actualisation indisponible.' : contest ? 'Extrait des résultats actuellement exposés par le serveur.' : 'Aucun cycle ouvert : aucun participant ni résultat n’est inventé.'}
-            action={<Link className="surface-heading__link" to="/app/classement">Classement complet <ArrowRight size={15} /></Link>}
-          />
-          {loading && !data ? <div className="dashboard-skeleton-list" aria-label="Chargement du classement"><span /><span /><span /></div>
-            : topRows.length ? <ol className="dashboard-podium-list">{topRows.map((row) => <li key={row.position} className={`dashboard-podium-list__row dashboard-podium-list__row--${row.position}`}>
-              <span className="dashboard-podium-list__rank">{String(row.position).padStart(2, '0')}</span>
-              <span className="dashboard-podium-list__medal"><Trophy size={15} /></span>
-              <span className="dashboard-podium-list__name">{row.pseudonym}</span>
-              <strong><AnimatedNumber value={row.validatedAds} /></strong>
-              <small>vidéos</small>
-            </li>)}</ol>
-              : <EmptyPanel icon={<Trophy size={20} />} title={error ? 'Classement indisponible' : 'Aucun rang publié'}>
-                {error ? 'Réessaie lorsque le service sera de nouveau accessible.' : 'Les rangs apparaîtront uniquement après une activité réellement validée côté serveur.'}
-              </EmptyPanel>}
+          <div className="home-balance-card__foot"><ShieldCheck size={14} /> Le tiret ne signifie pas zéro. Aucun paiement n’est activé.</div>
+          <span className="home-balance-card__orb" aria-hidden="true" />
         </article>
 
-        <article className="surface dashboard-activity">
-          <SurfaceHeading
-            eyebrow={syntheticPreview ? 'ACTIVITÉ · SYNTHÉTIQUE' : 'ACTIVITÉ RÉCENTE'}
-            title={syntheticPreview ? 'Journal fictif vide' : 'Ce qui est enregistré'}
-            description={syntheticPreview ? 'Aucun événement vidéo réel ou fictif n’est enregistré.' : 'Historique privé chargé depuis l’API du compte.'}
-            action={<Link className="surface-heading__icon-link" to="/app/historique" aria-label="Ouvrir tout l’historique"><ArrowUpRight size={16} /></Link>}
+        <article className="home-progress-card">
+          <div className="home-progress-card__top">
+            <span className="home-progress-card__icon"><Video size={17} /></span>
+            <SignalTag tone={syntheticPreview ? 'warning' : progressUnavailable ? 'neutral' : 'positive'} dot>
+              {syntheticPreview ? 'FICTIF' : progressUnavailable ? 'INDISPONIBLE' : contest ? 'CYCLE SERVEUR' : 'EN ATTENTE'}
+            </SignalTag>
+          </div>
+          <div className="home-progress-card__copy">
+            <span className="home-card-kicker">PROGRESSION VIDÉO</span>
+            <h2>{contest ? `Cycle #${String(contest.cycleNumber).padStart(4, '0')}` : 'Objectif du cycle'}</h2>
+          </div>
+          <div className="home-progress-card__value">
+            <strong>{progressLoading ? '…' : contest ? <AnimatedNumber value={progress?.validatedAds ?? 0} /> : '—'}</strong>
+            <span>/ {numberFormat.format(contest?.goalAds ?? LEADERBOARD_GOAL_ADS)} vidéos</span>
+          </div>
+          <ProgressTrack
+            value={contest ? progress?.validatedAds ?? 0 : null}
+            max={contest?.goalAds ?? LEADERBOARD_GOAL_ADS}
+            label="Progression du cycle"
+            valueLabel={contest ? `${progress?.roundedPercentage ?? 0} %` : progressLoading ? 'Lecture…' : 'En attente'}
           />
-          {memberState === 'loading' ? <div className="dashboard-skeleton-list" aria-label="Chargement de l’historique"><span /><span /><span /></div>
-            : memberState === 'anonymous' ? <EmptyPanel icon={<LockKeyhole size={20} />} title="Connexion nécessaire">
-              Connecte-toi pour consulter les événements associés à ton compte.
-              <Link className="empty-panel__link" to="/compte?mode=login">Ouvrir la connexion <ArrowRight size={14} /></Link>
-            </EmptyPanel>
-              : memberState === 'error' ? <EmptyPanel icon={<CircleAlert size={20} />} title="Activité momentanément indisponible">
-                Le service du compte n’a pas répondu. Aucun événement local ou fictif n’est affiché.
-              </EmptyPanel>
-                : recentAttempts.length ? <ol className="dashboard-activity-list">{recentAttempts.slice(0, 4).map((attempt) => {
-                  const status = attemptLabel(attempt);
-                  return <li key={attempt.id}>
-                    <span className="dashboard-activity-list__icon"><BadgeCheck size={16} /></span>
-                    <span className="dashboard-activity-list__copy"><strong>Publicité vidéo</strong><small>{formattedDate(attemptDate(attempt))}{attempt.cycleNumber ? ` · cycle #${attempt.cycleNumber}` : ''}</small></span>
-                    <SignalTag tone={status.tone}>{status.label}</SignalTag>
-                  </li>;
-                })}</ol>
-                  : <EmptyPanel icon={<FileClock size={20} />} title={syntheticPreview ? 'Journal de démonstration vide' : 'Aucune activité enregistrée'}>
-                    {syntheticPreview ? 'Aucune tentative vidéo ni session TAKECASH réelle n’est créée.' : 'Aucune tentative vidéo n’est associée à cette session.'}
-                  </EmptyPanel>}
+          <p className="home-progress-card__note">
+            {syntheticPreview
+              ? 'Compteur de démonstration uniquement; aucune vidéo réelle n’a été vue ou comptée.'
+              : error ? 'Le service ne répond pas. Aucun compteur local n’est substitué.'
+                : contest ? 'Seules les validations confirmées côté serveur peuvent compter.'
+                  : 'Aucun cycle actif ne fournit de progression.'}
+          </p>
         </article>
       </section>
 
-      <section className="dashboard-quick-links" aria-labelledby="dashboard-quick-title">
-        <div><span className="dashboard-section-label">{syntheticPreview ? 'RUBRIQUES DU SITE' : 'ACCÈS RAPIDE'}</span><h2 id="dashboard-quick-title">{syntheticPreview ? 'Explorer les rubriques.' : 'Et ensuite ?'}</h2></div>
-        <div className="dashboard-quick-links__grid">
-          <Link to="/app/gagner"><span><Video size={18} /></span><strong>Publicités</strong><small>État des offres disponibles</small><ArrowUpRight size={15} /></Link>
-          <Link to="/app/classement"><span><Trophy size={18} /></span><strong>Classement</strong><small>{syntheticPreview ? 'Rangs fictifs, sans membre réel' : 'Résultats issus du serveur'}</small><ArrowUpRight size={15} /></Link>
-          <Link to="/app/recompenses"><span><Gift size={18} /></span><strong>Récompenses</strong><small>Barème et conditions</small><ArrowUpRight size={15} /></Link>
-          <Link to="/app/historique"><span><Clock3 size={18} /></span><strong>Historique</strong><small>{syntheticPreview ? 'Journal de démonstration vide' : 'Événements de ton compte'}</small><ArrowUpRight size={15} /></Link>
-        </div>
+      <section className="home-shortcut-grid" aria-label="Classement et récompenses">
+        <Link className="home-shortcut-card home-shortcut-card--rank" to="/app/classement">
+          <span className="home-shortcut-card__icon"><Trophy size={19} /></span>
+          <span className="home-shortcut-card__body"><small>TON CLASSEMENT</small><strong>{displayRank}</strong><span>{rankDetail}</span></span>
+          <ArrowUpRight className="home-shortcut-card__arrow" size={17} />
+        </Link>
+        <Link className="home-shortcut-card home-shortcut-card--rewards" to="/app/recompenses">
+          <span className="home-shortcut-card__icon"><Gift size={19} /></span>
+          <span className="home-shortcut-card__body"><small>RÉCOMPENSES</small><strong>Aucune disponible</strong><span>{numberFormat.format(REWARD_WINNER_COUNT)} places au barème · non financé</span></span>
+          <ArrowUpRight className="home-shortcut-card__arrow" size={17} />
+        </Link>
       </section>
 
-      {memberState === 'error' && <p className="dashboard-footnote"><CircleAlert size={15} />{syntheticPreview ? 'Les fixtures du profil et de l’historique ne sont pas disponibles actuellement.' : 'La progression publique reste consultable; le profil et l’historique privés n’ont pas pu être chargés.'}</p>}
+      {(memberState === 'unavailable' || (error && !data)) && (
+        <p className="home-status-note" role="status"><CircleAlert size={15} /> Les données du service sont momentanément indisponibles.</p>
+      )}
+      {syntheticPreview && <p className="home-integrity-note"><UserRound size={14} /> Ce profil, ce rang et ce compteur sont des fixtures synthétiques. Aucun compte réel n’est connecté.</p>}
     </div>
   );
 }

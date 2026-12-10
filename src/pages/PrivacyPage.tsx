@@ -54,7 +54,7 @@ export function PrivacyPage() {
             <section className="privacy-section" aria-labelledby="privacy-demo-data-title">
               <div className="privacy-section__heading"><span><ShieldCheck size={18} /></span><div><span className="eyebrow">DONNÉES DE DÉMONSTRATION</span><h2 id="privacy-demo-data-title">Ce que cette démo contient</h2></div></div>
               <p>Les profils, pseudonymes, rangs, compteurs et cycle affichés sont des données fictives codées pour l’aperçu. Le barème reprend des montants indicatifs du produit : il n’est pas financé, dû ou associé à un paiement réel. Le classement contient 100 lignes marquées « SYNTHÉTIQUE »; aucun compte membre ni aucune donnée de production n’est utilisé.</p>
-              <p>La Pages Function expose seulement quatre réponses GET synthétiques : classement, profil fictif, position fictive et historique vidéo vide. Elle est sans état, sans D1/SQLite/KV, sans source de production et sans liaison au backend TAKECASH. Les autres routes sont refusées et toutes les mutations API renvoient une erreur.</p>
+              <p>Le Worker expose seulement quatre réponses GET synthétiques : classement, profil fictif, position fictive et historique vidéo vide. Il est sans état, sans D1/SQLite/KV, sans source de production et sans liaison au backend TAKECASH. Les autres routes sont refusées et toutes les mutations API renvoient une erreur.</p>
             </section>
 
             <section className="privacy-section" aria-labelledby="privacy-demo-hosting-title">

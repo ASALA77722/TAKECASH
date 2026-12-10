@@ -62,7 +62,7 @@ describe('routes de l’aperçu public Cloudflare', () => {
 
     expect(markup).toContain('Ce que cette démo contient');
     expect(markup).toContain('Aperçu public sans compte TAKECASH.');
-    expect(markup).toContain('La Pages Function expose seulement quatre réponses GET synthétiques');
+    expect(markup).toContain('Le Worker expose seulement quatre réponses GET synthétiques');
     expect(markup).toContain('Aucun formulaire de support ni champ d’adresse e-mail');
     expect(markup).not.toContain('Cloudflare Access');
     expect(markup).not.toContain('Ce que le code peut traiter');
