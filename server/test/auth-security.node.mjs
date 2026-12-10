@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, scryptSync } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -35,8 +35,10 @@ import {
 } from '../admin-mfa.mjs';
 import { closeDatabase, openDatabase } from '../db.mjs';
 import {
+  CURRENT_PASSWORD_SCRYPT_PROFILE,
   hashPassword,
   hashSessionToken,
+  SUPPORTED_PASSWORD_SCRYPT_PROFILES,
   validatePassword,
   verifyPassword,
   sessionExpiry,
@@ -148,6 +150,81 @@ test('password scrypt work factors and missing-account dummy verification remain
   assert.equal(await verifyPassword('unmatched account passphrase 7159', null), false);
 });
 
+test('password verification accepts only the current and explicit legacy scrypt profiles', async () => {
+  assert.deepEqual(CURRENT_PASSWORD_SCRYPT_PROFILE, { n: 32_768, r: 8, p: 1 });
+  assert.deepEqual(SUPPORTED_PASSWORD_SCRYPT_PROFILES, [
+    { n: 32_768, r: 8, p: 1 },
+    { n: 16_384, r: 8, p: 1 },
+  ]);
+  const password = 'historical member password phrase 6104';
+  const records = [];
+  for (const n of [32_768, 16_384]) {
+    const salt = randomBytes(16);
+    const hash = scryptSync(password, salt, 32, { N: n, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+    const user = { password_salt: salt, password_hash: hash, password_n: n, password_r: 8, password_p: 1 };
+    records.push(user);
+    assert.equal(await verifyPassword(password, user), true, `N=${n} should verify`);
+    assert.equal(await verifyPassword('different historical password phrase 1190', user), false);
+  }
+
+  const current = records[0];
+  const invalidRecords = [
+    { ...current, password_n: 65_536 },
+    { ...current, password_n: 1_048_576 },
+    { ...current, password_r: 16 },
+    { ...current, password_p: 2 },
+    { ...current, password_n: '32768' },
+    { ...current, password_salt: Buffer.alloc(15) },
+    { ...current, password_hash: Buffer.alloc(31) },
+  ];
+  for (const invalid of invalidRecords) {
+    assert.equal(await verifyPassword(password, invalid), false, 'unsupported or malformed hash metadata must fail closed');
+  }
+});
+
+test('a historical N=16384 hash is upgraded only after a valid login', async (t) => {
+  const { database } = temporaryDatabase(t);
+  const email = 'historical-scrypt-member@example.test';
+  const password = 'historical member password phrase 6104';
+  const salt = randomBytes(16);
+  const hash = scryptSync(password, salt, 32, { N: 16_384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+  const oldTimestamp = '2020-01-01T00:00:00.000Z';
+  database.prepare(`
+    INSERT INTO users (
+      id, email, pseudonym, password_salt, password_hash, password_n, password_r, password_p,
+      role, state, created_at, updated_at, email_verified_at, email_verification_required
+    ) VALUES (?, ?, ?, ?, ?, 16384, 8, 1, 'member', 'active', ?, ?, ?, 0)
+  `).run('historical-scrypt-member', email, 'Historical member', salt, hash, oldTimestamp, oldTimestamp, oldTimestamp);
+
+  await assert.rejects(verifyLoginCredentials(database, {
+    email, password: 'incorrect historical password phrase 2193',
+  }), (error) => error.code === 'invalid_credentials');
+  const afterFailure = database.prepare(`
+    SELECT password_salt AS salt, password_hash AS hash, password_n AS n,
+      password_r AS r, password_p AS p, updated_at AS updatedAt
+    FROM users WHERE id = ?
+  `).get('historical-scrypt-member');
+  assert.equal(afterFailure.salt.equals(salt), true);
+  assert.equal(afterFailure.hash.equals(hash), true);
+  assert.deepEqual({ n: afterFailure.n, r: afterFailure.r, p: afterFailure.p, updatedAt: afterFailure.updatedAt }, {
+    n: 16_384, r: 8, p: 1, updatedAt: oldTimestamp,
+  });
+
+  const authenticated = await verifyLoginCredentials(database, { email, password });
+  assert.equal(authenticated.id, 'historical-scrypt-member');
+  const afterSuccess = database.prepare(`
+    SELECT password_salt AS salt, password_hash AS hash, password_n AS n,
+      password_r AS r, password_p AS p, updated_at AS updatedAt
+    FROM users WHERE id = ?
+  `).get('historical-scrypt-member');
+  assert.deepEqual({ n: afterSuccess.n, r: afterSuccess.r, p: afterSuccess.p }, { n: 32_768, r: 8, p: 1 });
+  assert.equal(afterSuccess.salt.equals(salt), false);
+  assert.equal(afterSuccess.hash.equals(hash), false);
+  assert.notEqual(afterSuccess.updatedAt, oldTimestamp);
+  const upgradedUser = database.prepare('SELECT * FROM users WHERE id = ?').get('historical-scrypt-member');
+  assert.equal(await verifyPassword(password, upgradedUser), true);
+});
+
 test('migration 004 preserves legacy member access, leaves email unverified, and revokes old admin sessions', async (t) => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'takecash-migration-004-'));
   const databasePath = path.join(root, 'legacy.sqlite');
@@ -196,7 +273,7 @@ test('migration 004 preserves legacy member access, leaves email unverified, and
 
   const migrated = openDatabase(databasePath);
   t.after(() => closeDatabase(migrated));
-  assert.equal(migrated.prepare('SELECT MAX(version) AS version FROM schema_migrations').get().version, 6);
+  assert.equal(migrated.prepare('SELECT MAX(version) AS version FROM schema_migrations').get().version, 8);
   const legacyMember = migrated.prepare('SELECT email_verified_at AS verifiedAt, email_verification_required AS required FROM users WHERE id = ?').get(memberId);
   assert.deepEqual(legacyMember, { verifiedAt: null, required: 0 });
   const login = await verifyLoginCredentials(migrated, { email: 'legacy-member@example.test', password: memberPassword });

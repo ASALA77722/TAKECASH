@@ -202,14 +202,18 @@ test('cycle opening accepts exactly 346,500 approved, evidenced and independent 
     FROM contest_cycle_funding_reservations WHERE contest_id = ?
   `).get(contest.id), { cents: BUDGET_CENTS, count: 1 });
   assert.deepEqual(getVerifiedFundingPoolSummary(database), {
-    requiredCents: BUDGET_CENTS, collectedCents: BUDGET_CENTS,
-    reservedCents: BUDGET_CENTS, availableCents: 0,
-    reconciliationCount: 1, canStartCycle: false,
+    requiredCents: BUDGET_CENTS, grossCollectedCents: BUDGET_CENTS,
+    reversedCents: 0, collectedCents: BUDGET_CENTS,
+    reservedCents: BUDGET_CENTS, pendingReversalCents: 0,
+    availableCents: 0, reservationShortfallCents: 0,
+    pendingReservationExposureCents: 0, reconciliationCount: 1, canStartCycle: false,
   });
   assert.deepEqual(getVerifiedFundingSummary(database, contest.id), {
     requiredCents: BUDGET_CENTS, collectedCents: BUDGET_CENTS,
     allocatedCents: 0, availableCents: BUDGET_CENTS,
-    reservedCents: BUDGET_CENTS, reconciliationCount: 1,
+    reservedCents: BUDGET_CENTS, pendingReversalCents: 0,
+    reservationShortfallCents: 0, allocatedShortfallCents: 0,
+    reconciliationCount: 1,
   });
   assert.ok(database.prepare("SELECT 1 FROM audit_log WHERE action = 'finance.cycle_funding_reserved' AND target_id = ?").get(contest.id));
 });

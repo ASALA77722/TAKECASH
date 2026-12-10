@@ -2,7 +2,18 @@ import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'no
 import { promisify } from 'node:util';
 
 const scryptAsync = promisify(scrypt);
-const SCRYPT = Object.freeze({ N: 32_768, r: 8, p: 1, keylen: 32, maxmem: 64 * 1024 * 1024 });
+const SCRYPT_MAXMEM = 64 * 1024 * 1024;
+const SCRYPT = Object.freeze({ N: 32_768, r: 8, p: 1, keylen: 32, maxmem: SCRYPT_MAXMEM });
+const LEGACY_SCRYPT = Object.freeze({ ...SCRYPT, N: 16_384 });
+const SCRYPT_PROFILES = new Map([
+  [`${SCRYPT.N}:${SCRYPT.r}:${SCRYPT.p}`, SCRYPT],
+  [`${LEGACY_SCRYPT.N}:${LEGACY_SCRYPT.r}:${LEGACY_SCRYPT.p}`, LEGACY_SCRYPT],
+]);
+export const CURRENT_PASSWORD_SCRYPT_PROFILE = Object.freeze({ n: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p });
+export const SUPPORTED_PASSWORD_SCRYPT_PROFILES = Object.freeze([
+  CURRENT_PASSWORD_SCRYPT_PROFILE,
+  Object.freeze({ n: LEGACY_SCRYPT.N, r: LEGACY_SCRYPT.r, p: LEGACY_SCRYPT.p }),
+]);
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const ADMIN_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 export const ADMIN_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
@@ -88,7 +99,6 @@ export class ScryptWorkQueue {
 }
 
 const DUMMY_SALT = Buffer.alloc(16, 0xa5);
-const DUMMY_HASH = await scryptAsync('takecash-invalid-user-constant', DUMMY_SALT, SCRYPT.keylen, SCRYPT);
 const scryptQueue = new ScryptWorkQueue({
   maxRunning: SCRYPT_MAX_CONCURRENT,
   maxQueued: SCRYPT_QUEUE_LIMIT,
@@ -118,25 +128,64 @@ export function validatePassword(value, { email = null } = {}) {
   return true;
 }
 
-export async function hashPassword(password, { email = null } = {}) {
-  if (!validatePassword(password, { email })) throw new Error('Password must be between 14 and 128 characters and must not contain common or account-derived values.');
+async function deriveCurrentPasswordHash(password) {
   const salt = randomBytes(16);
   const hash = await boundedScrypt(password, salt, SCRYPT.keylen, SCRYPT);
   return { salt, hash: Buffer.from(hash), n: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p };
 }
 
+export async function hashPassword(password, { email = null } = {}) {
+  if (!validatePassword(password, { email })) throw new Error('Password must be between 14 and 128 characters and must not contain common or account-derived values.');
+  return deriveCurrentPasswordHash(password);
+}
+
+/** Re-hash a password only after its previous hash has already been verified. */
+export async function rehashVerifiedPassword(password) {
+  if (typeof password !== 'string' || Buffer.byteLength(password, 'utf8') > 512) {
+    throw new TypeError('A verified password must be a string no longer than 512 UTF-8 bytes.');
+  }
+  return deriveCurrentPasswordHash(password);
+}
+
+function isByteArray(value, expectedLength) {
+  return (Buffer.isBuffer(value) || value instanceof Uint8Array) && value.byteLength === expectedLength;
+}
+
+async function runDummyPasswordCheck(password) {
+  try {
+    await boundedScrypt(password, DUMMY_SALT, SCRYPT.keylen, SCRYPT);
+  } catch (error) {
+    if (error instanceof ScryptQueueFullError) throw error;
+  }
+}
+
 export async function verifyPassword(password, user) {
-  const salt = user?.password_salt ? Buffer.from(user.password_salt) : DUMMY_SALT;
-  const expected = user?.password_hash ? Buffer.from(user.password_hash) : Buffer.from(DUMMY_HASH);
-  const n = Number(user?.password_n) || SCRYPT.N;
-  const r = Number(user?.password_r) || SCRYPT.r;
-  const p = Number(user?.password_p) || SCRYPT.p;
-  if (n !== SCRYPT.N || r !== SCRYPT.r || p !== SCRYPT.p || expected.length !== SCRYPT.keylen || salt.length !== 16) return false;
   const safePassword = typeof password === 'string' && Buffer.byteLength(password, 'utf8') <= 512 ? password : '';
-  const params = { N: n, r, p, keylen: expected.length, maxmem: 64 * 1024 * 1024 };
+  const n = user?.password_n;
+  const r = user?.password_r;
+  const p = user?.password_p;
+  const profile = Number.isSafeInteger(n) && Number.isSafeInteger(r) && Number.isSafeInteger(p)
+    ? SCRYPT_PROFILES.get(`${n}:${r}:${p}`)
+    : null;
+  const validCredentialRecord = profile
+    && isByteArray(user?.password_salt, 16)
+    && isByteArray(user?.password_hash, SCRYPT.keylen);
+
+  if (!validCredentialRecord) {
+    await runDummyPasswordCheck(safePassword);
+    return false;
+  }
+
+  const salt = Buffer.from(user.password_salt);
+  const expected = Buffer.from(user.password_hash);
   let actual;
   try {
-    actual = Buffer.from(await boundedScrypt(safePassword, salt, expected.length, params));
+    actual = Buffer.from(await boundedScrypt(safePassword, salt, SCRYPT.keylen, profile));
+    if (profile.N === LEGACY_SCRYPT.N) {
+      // Equalize the work factor for legacy accounts so their lower N does not
+      // make wrong-password checks materially cheaper than the current profile.
+      await boundedScrypt(safePassword, DUMMY_SALT, SCRYPT.keylen, LEGACY_SCRYPT);
+    }
   } catch (error) {
     if (error instanceof ScryptQueueFullError) throw error;
     return false;

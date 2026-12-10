@@ -53,7 +53,24 @@ function reconciliationRows(database, contestId = null) {
       reviews.decision, reviews.reason AS reviewReason,
       reviews.reviewer_user_id AS reviewerUserId,
       COALESCE(NULLIF(reviewers.pseudonym, ''), reviewers.email) AS reviewer,
-      reviews.reviewed_at AS reviewedAt
+      reviews.reviewed_at AS reviewedAt,
+      COALESCE((
+        SELECT SUM(reversals.amount_cents)
+        FROM financial_receipt_reversals AS reversals
+        JOIN financial_receipt_reversal_reviews AS reversal_reviews
+          ON reversal_reviews.reversal_id = reversals.id AND reversal_reviews.decision = 'approved'
+        WHERE reversals.source_kind = 'cycle'
+          AND reversals.cycle_reconciliation_id = reconciliations.id
+      ), 0) AS reversedCents,
+      COALESCE((
+        SELECT SUM(reversals.amount_cents)
+        FROM financial_receipt_reversals AS reversals
+        LEFT JOIN financial_receipt_reversal_reviews AS reversal_reviews
+          ON reversal_reviews.reversal_id = reversals.id
+        WHERE reversals.source_kind = 'cycle'
+          AND reversals.cycle_reconciliation_id = reconciliations.id
+          AND reversal_reviews.decision IS NULL
+      ), 0) AS pendingReversalCents
     FROM contest_financial_reconciliations AS reconciliations
     JOIN leaderboard_contests AS contests ON contests.id = reconciliations.contest_id
     JOIN advertising_providers AS providers ON providers.id = reconciliations.provider_id
@@ -70,16 +87,36 @@ function reconciliationRows(database, contestId = null) {
     WHERE (? IS NULL OR reconciliations.contest_id = ?)
     ORDER BY reconciliations.submitted_at DESC, reconciliations.id DESC
   `;
-  return database.prepare(sql).all(contestId, contestId);
+  return database.prepare(sql).all(contestId, contestId).map((row) => ({
+    ...row,
+    netAmountCents: row.amountCents - row.reversedCents,
+  }));
 }
 
 function approvedReconciliationBalances(database, contestId) {
   return database.prepare(`
-    SELECT reconciliations.id, reconciliations.amount_cents AS amountCents,
+    SELECT reconciliations.id, reconciliations.amount_cents AS grossAmountCents,
       reconciliations.provider_id AS providerId,
       reconciliations.external_reference AS externalReference,
       reconciliations.submitted_at AS submittedAt,
-      SUM(COALESCE(allocations.amount_cents, 0)) AS allocatedCents
+      COALESCE(SUM(allocations.amount_cents), 0) AS allocatedCents,
+      COALESCE((
+        SELECT SUM(reversals.amount_cents)
+        FROM financial_receipt_reversals AS reversals
+        JOIN financial_receipt_reversal_reviews AS reversal_reviews
+          ON reversal_reviews.reversal_id = reversals.id AND reversal_reviews.decision = 'approved'
+        WHERE reversals.source_kind = 'cycle'
+          AND reversals.cycle_reconciliation_id = reconciliations.id
+      ), 0) AS reversedCents,
+      COALESCE((
+        SELECT SUM(reversals.amount_cents)
+        FROM financial_receipt_reversals AS reversals
+        LEFT JOIN financial_receipt_reversal_reviews AS reversal_reviews
+          ON reversal_reviews.reversal_id = reversals.id
+        WHERE reversals.source_kind = 'cycle'
+          AND reversals.cycle_reconciliation_id = reconciliations.id
+          AND reversal_reviews.decision IS NULL
+      ), 0) AS pendingReversalCents
     FROM contest_financial_reconciliations AS reconciliations
     JOIN contest_financial_evidence AS evidence
       ON evidence.reconciliation_id = reconciliations.id
@@ -94,10 +131,15 @@ function approvedReconciliationBalances(database, contestId) {
     WHERE reconciliations.contest_id = ? AND reconciliations.currency_code = 'EUR'
     GROUP BY reconciliations.id
     ORDER BY reconciliations.submitted_at ASC, reconciliations.id ASC
-  `).all(contestId).map((row) => ({
-    ...row,
-    availableCents: row.amountCents - (row.allocatedCents ?? 0),
-  }));
+  `).all(contestId).map((row) => {
+    const amountCents = row.grossAmountCents - row.reversedCents;
+    return {
+      ...row,
+      amountCents,
+      availableCents: amountCents - row.allocatedCents - row.pendingReversalCents,
+      shortfallCents: Math.max(0, row.allocatedCents + row.pendingReversalCents - amountCents),
+    };
+  });
 }
 
 function approvedFundingPoolBalances(database) {
@@ -106,7 +148,24 @@ function approvedFundingPoolBalances(database) {
       providers.display_name AS provider, reconciliations.amount_cents AS amountCents,
       reconciliations.external_reference AS externalReference,
       reconciliations.submitted_at AS submittedAt, evidence.id AS evidenceId,
-      COALESCE(SUM(reservations.amount_cents), 0) AS reservedCents
+      COALESCE(SUM(reservations.amount_cents), 0) AS reservedCents,
+      COALESCE((
+        SELECT SUM(reversals.amount_cents)
+        FROM financial_receipt_reversals AS reversals
+        JOIN financial_receipt_reversal_reviews AS reversal_reviews
+          ON reversal_reviews.reversal_id = reversals.id AND reversal_reviews.decision = 'approved'
+        WHERE reversals.source_kind = 'funding_pool'
+          AND reversals.funding_pool_reconciliation_id = reconciliations.id
+      ), 0) AS reversedCents,
+      COALESCE((
+        SELECT SUM(reversals.amount_cents)
+        FROM financial_receipt_reversals AS reversals
+        LEFT JOIN financial_receipt_reversal_reviews AS reversal_reviews
+          ON reversal_reviews.reversal_id = reversals.id
+        WHERE reversals.source_kind = 'funding_pool'
+          AND reversals.funding_pool_reconciliation_id = reconciliations.id
+          AND reversal_reviews.decision IS NULL
+      ), 0) AS pendingReversalCents
     FROM contest_funding_pool_reconciliations AS reconciliations
     JOIN advertising_providers AS providers ON providers.id = reconciliations.provider_id
     JOIN contest_funding_pool_evidence AS evidence
@@ -122,31 +181,51 @@ function approvedFundingPoolBalances(database) {
     WHERE reconciliations.currency_code = 'EUR'
     GROUP BY reconciliations.id
     ORDER BY reconciliations.submitted_at ASC, reconciliations.id ASC
-  `).all().map((row) => ({
-    ...row,
-    availableCents: row.amountCents - (row.reservedCents ?? 0),
-  }));
+  `).all().map((row) => {
+    const netAmountCents = row.amountCents - row.reversedCents;
+    const usableAmountCents = netAmountCents - row.pendingReversalCents;
+    const approvedShortfallCents = Math.max(0, row.reservedCents - netAmountCents);
+    const pendingExposureCents = Math.max(0, row.reservedCents - usableAmountCents) - approvedShortfallCents;
+    return {
+      ...row,
+      netAmountCents,
+      usableAmountCents,
+      availableCents: usableAmountCents - row.reservedCents,
+      approvedShortfallCents,
+      pendingExposureCents: Math.max(0, pendingExposureCents),
+    };
+  });
 }
 
 export function getVerifiedFundingPoolSummary(database, requiredCents = 346_500) {
   const rows = approvedFundingPoolBalances(database);
-  const collectedCents = rows.reduce((sum, row) => sum + row.amountCents, 0);
-  const reservedCents = rows.reduce((sum, row) => sum + (row.reservedCents ?? 0), 0);
-  const availableCents = collectedCents - reservedCents;
+  const collectedCents = rows.reduce((sum, row) => sum + row.netAmountCents, 0);
+  const reservedCents = rows.reduce((sum, row) => sum + row.reservedCents, 0);
+  const pendingReversalCents = rows.reduce((sum, row) => sum + row.pendingReversalCents, 0);
+  const availableCents = collectedCents - reservedCents - pendingReversalCents;
+  const reservationShortfallCents = rows.reduce((sum, row) => sum + row.approvedShortfallCents, 0);
+  const pendingReservationExposureCents = rows.reduce((sum, row) => sum + row.pendingExposureCents, 0);
+  const canStartCycle = availableCents >= requiredCents
+    && reservationShortfallCents === 0 && pendingReservationExposureCents === 0;
   return {
     requiredCents,
+    grossCollectedCents: rows.reduce((sum, row) => sum + row.amountCents, 0),
+    reversedCents: rows.reduce((sum, row) => sum + row.reversedCents, 0),
     collectedCents,
     reservedCents,
+    pendingReversalCents,
     availableCents,
+    reservationShortfallCents,
+    pendingReservationExposureCents,
     reconciliationCount: rows.length,
-    canStartCycle: availableCents >= requiredCents,
+    canStartCycle,
   };
 }
 
 export function planVerifiedCycleFunding(database, requiredCents = 346_500) {
   if (!amountIsSafe(requiredCents)) throw serviceError('INVALID_RECONCILIATION_AMOUNT', 'Le budget requis doit être positif et exprimé en centimes entiers.');
+  const poolSummary = getVerifiedFundingPoolSummary(database, requiredCents);
   const rows = approvedFundingPoolBalances(database).filter((row) => row.availableCents > 0);
-  const availableCents = rows.reduce((sum, row) => sum + row.availableCents, 0);
   let remaining = requiredCents;
   const allocations = [];
   for (const row of rows) {
@@ -155,7 +234,14 @@ export function planVerifiedCycleFunding(database, requiredCents = 346_500) {
     allocations.push({ reconciliationId: row.id, externalReference: row.externalReference, amountCents });
     remaining -= amountCents;
   }
-  return { requiredCents, availableCents, allocations, sufficient: remaining === 0 };
+  return {
+    requiredCents,
+    availableCents: poolSummary.availableCents,
+    reservationShortfallCents: poolSummary.reservationShortfallCents,
+    pendingReservationExposureCents: poolSummary.pendingReservationExposureCents,
+    allocations,
+    sufficient: poolSummary.canStartCycle && remaining === 0,
+  };
 }
 
 export function reserveVerifiedCycleFunding(database, {
@@ -214,7 +300,32 @@ function approvedCycleFundingReservationBalances(database, contestId) {
       reconciliations.provider_id AS providerId, providers.display_name AS provider,
       reconciliations.external_reference AS externalReference,
       reservations.amount_cents AS reservedCents,
-      COALESCE(SUM(allocations.amount_cents), 0) AS allocatedCents
+      COALESCE(SUM(allocations.amount_cents), 0) AS allocatedCents,
+      reconciliations.amount_cents AS grossAmountCents,
+      COALESCE((
+        SELECT SUM(reversals.amount_cents)
+        FROM financial_receipt_reversals AS reversals
+        JOIN financial_receipt_reversal_reviews AS reversal_reviews
+          ON reversal_reviews.reversal_id = reversals.id AND reversal_reviews.decision = 'approved'
+        WHERE reversals.source_kind = 'funding_pool'
+          AND reversals.funding_pool_reconciliation_id = reconciliations.id
+      ), 0) AS reversedCents,
+      COALESCE((
+        SELECT SUM(reversals.amount_cents)
+        FROM financial_receipt_reversals AS reversals
+        LEFT JOIN financial_receipt_reversal_reviews AS reversal_reviews
+          ON reversal_reviews.reversal_id = reversals.id
+        WHERE reversals.source_kind = 'funding_pool'
+          AND reversals.funding_pool_reconciliation_id = reconciliations.id
+          AND reversal_reviews.decision IS NULL
+      ), 0) AS pendingReversalCents,
+      COALESCE((
+        SELECT SUM(earlier.amount_cents)
+        FROM contest_cycle_funding_reservations AS earlier
+        WHERE earlier.reconciliation_id = reconciliations.id
+          AND (earlier.reserved_at < reservations.reserved_at
+            OR (earlier.reserved_at = reservations.reserved_at AND earlier.id < reservations.id))
+      ), 0) AS earlierReservedCents
     FROM contest_cycle_funding_reservations AS reservations
     JOIN contest_funding_pool_reconciliations AS reconciliations
       ON reconciliations.id = reservations.reconciliation_id
@@ -232,26 +343,57 @@ function approvedCycleFundingReservationBalances(database, contestId) {
     WHERE reservations.contest_id = ?
     GROUP BY reservations.id
     ORDER BY reservations.reserved_at ASC, reservations.id ASC
-  `).all(contestId).map((row) => ({
-    ...row,
-    amountCents: row.reservedCents,
-    availableCents: row.reservedCents - row.allocatedCents,
-  }));
+  `).all(contestId).map((row) => {
+    const approvedReceiptCents = row.grossAmountCents - row.reversedCents;
+    const usableReceiptCents = approvedReceiptCents - row.pendingReversalCents;
+    const coveredCents = Math.max(0, Math.min(row.reservedCents, approvedReceiptCents - row.earlierReservedCents));
+    const usableCoveredCents = Math.max(0, Math.min(row.reservedCents, usableReceiptCents - row.earlierReservedCents));
+    return {
+      ...row,
+      amountCents: row.reservedCents,
+      coveredCents,
+      usableCoveredCents,
+      shortfallCents: row.reservedCents - coveredCents,
+      availableCents: usableCoveredCents - row.allocatedCents,
+    };
+  });
 }
 
 export function getVerifiedFundingSummary(database, contestId, requiredCents = 346_500) {
   const cycleRows = approvedReconciliationBalances(database, contestId);
   const poolRows = approvedCycleFundingReservationBalances(database, contestId);
   const collectedCents = cycleRows.reduce((sum, row) => sum + row.amountCents, 0)
-    + poolRows.reduce((sum, row) => sum + row.reservedCents, 0);
+    + poolRows.reduce((sum, row) => sum + row.coveredCents, 0);
   const allocatedCents = cycleRows.reduce((sum, row) => sum + (row.allocatedCents ?? 0), 0)
     + poolRows.reduce((sum, row) => sum + (row.allocatedCents ?? 0), 0);
+  const pendingReversalCents = database.prepare(`
+    SELECT COALESCE(SUM(reversals.amount_cents), 0) AS amountCents
+    FROM financial_receipt_reversals AS reversals
+    LEFT JOIN financial_receipt_reversal_reviews AS reversal_reviews
+      ON reversal_reviews.reversal_id = reversals.id
+    WHERE reversal_reviews.decision IS NULL AND (
+      (reversals.source_kind = 'cycle' AND reversals.cycle_reconciliation_id IN (
+        SELECT id FROM contest_financial_reconciliations WHERE contest_id = ?
+      ))
+      OR (reversals.source_kind = 'funding_pool' AND reversals.funding_pool_reconciliation_id IN (
+        SELECT DISTINCT reconciliation_id FROM contest_cycle_funding_reservations WHERE contest_id = ?
+      ))
+    )
+  `).get(contestId, contestId).amountCents;
+  const reservationShortfallCents = poolRows.reduce((sum, row) => sum + row.shortfallCents, 0);
+  const allocatedShortfallCents = cycleRows.reduce((sum, row) => sum + row.shortfallCents, 0)
+    + poolRows.reduce((sum, row) => sum + Math.max(0, row.allocatedCents - row.coveredCents), 0);
+  const availableCents = cycleRows.reduce((sum, row) => sum + row.availableCents, 0)
+    + poolRows.reduce((sum, row) => sum + row.availableCents, 0);
   return {
     requiredCents,
     collectedCents,
     allocatedCents,
-    availableCents: collectedCents - allocatedCents,
+    availableCents,
     reservedCents: poolRows.reduce((sum, row) => sum + row.reservedCents, 0),
+    pendingReversalCents,
+    reservationShortfallCents,
+    allocatedShortfallCents,
     reconciliationCount: cycleRows.length + poolRows.length,
   };
 }
@@ -276,7 +418,24 @@ function fundingPoolReconciliationRows(database) {
       reviews.reviewer_user_id AS reviewerUserId,
       COALESCE(NULLIF(reviewers.pseudonym, ''), reviewers.email) AS reviewer,
       reviews.reviewed_at AS reviewedAt,
-      COALESCE(SUM(reservations.amount_cents), 0) AS reservedCents
+      COALESCE(SUM(reservations.amount_cents), 0) AS reservedCents,
+      COALESCE((
+        SELECT SUM(reversals.amount_cents)
+        FROM financial_receipt_reversals AS reversals
+        JOIN financial_receipt_reversal_reviews AS reversal_reviews
+          ON reversal_reviews.reversal_id = reversals.id AND reversal_reviews.decision = 'approved'
+        WHERE reversals.source_kind = 'funding_pool'
+          AND reversals.funding_pool_reconciliation_id = reconciliations.id
+      ), 0) AS reversedCents,
+      COALESCE((
+        SELECT SUM(reversals.amount_cents)
+        FROM financial_receipt_reversals AS reversals
+        LEFT JOIN financial_receipt_reversal_reviews AS reversal_reviews
+          ON reversal_reviews.reversal_id = reversals.id
+        WHERE reversals.source_kind = 'funding_pool'
+          AND reversals.funding_pool_reconciliation_id = reconciliations.id
+          AND reversal_reviews.decision IS NULL
+      ), 0) AS pendingReversalCents
     FROM contest_funding_pool_reconciliations AS reconciliations
     JOIN advertising_providers AS providers ON providers.id = reconciliations.provider_id
     JOIN users AS submitters ON submitters.id = reconciliations.submitted_by_user_id
@@ -293,10 +452,16 @@ function fundingPoolReconciliationRows(database) {
       ON reservations.reconciliation_id = reconciliations.id
     GROUP BY reconciliations.id
     ORDER BY reconciliations.submitted_at DESC, reconciliations.id DESC
-  `).all().map((row) => ({
-    ...row,
-    availableCents: row.decision === 'approved' ? row.amountCents - row.reservedCents : 0,
-  }));
+  `).all().map((row) => {
+    const netAmountCents = row.amountCents - row.reversedCents;
+    return {
+      ...row,
+      netAmountCents,
+      availableCents: row.decision === 'approved'
+        ? netAmountCents - row.reservedCents - row.pendingReversalCents
+        : 0,
+    };
+  });
 }
 
 export function createFundingPoolReconciliation(database, {
@@ -501,6 +666,254 @@ export function reviewFundingPoolReconciliation(database, {
       availableCents: decision === 'approved' ? getVerifiedFundingPoolSummary(database).availableCents : null,
     };
   }).immediate();
+}
+
+function approvedReceiptSource(database, sourceKind, reconciliationId) {
+  if (sourceKind === 'cycle') {
+    return database.prepare(`
+      SELECT receipt.id, receipt.amount_cents AS amountCents,
+        receipt.external_reference AS externalReference,
+        receipt.submitted_by_user_id AS submittedByUserId,
+        receipt.contest_id AS contestId, contests.cycle_number AS cycleNumber,
+        receipt.provider_id AS providerId, providers.display_name AS provider
+      FROM contest_financial_reconciliations AS receipt
+      JOIN leaderboard_contests AS contests ON contests.id = receipt.contest_id
+      JOIN advertising_providers AS providers ON providers.id = receipt.provider_id
+      JOIN contest_financial_evidence AS evidence
+        ON evidence.reconciliation_id = receipt.id
+       AND evidence.revision = (SELECT MAX(latest.revision) FROM contest_financial_evidence AS latest WHERE latest.reconciliation_id = receipt.id)
+      JOIN contest_financial_reconciliation_reviews AS reviews
+        ON reviews.evidence_id = evidence.id AND reviews.decision = 'approved'
+      WHERE receipt.id = ? AND receipt.currency_code = 'EUR'
+    `).get(reconciliationId);
+  }
+  if (sourceKind === 'funding_pool') {
+    return database.prepare(`
+      SELECT receipt.id, receipt.amount_cents AS amountCents,
+        receipt.external_reference AS externalReference,
+        receipt.submitted_by_user_id AS submittedByUserId,
+        NULL AS contestId, NULL AS cycleNumber,
+        receipt.provider_id AS providerId, providers.display_name AS provider
+      FROM contest_funding_pool_reconciliations AS receipt
+      JOIN advertising_providers AS providers ON providers.id = receipt.provider_id
+      JOIN contest_funding_pool_evidence AS evidence
+        ON evidence.reconciliation_id = receipt.id
+       AND evidence.revision = (SELECT MAX(latest.revision) FROM contest_funding_pool_evidence AS latest WHERE latest.reconciliation_id = receipt.id)
+      JOIN contest_funding_pool_reviews AS reviews
+        ON reviews.evidence_id = evidence.id AND reviews.decision = 'approved'
+      WHERE receipt.id = ? AND receipt.currency_code = 'EUR'
+    `).get(reconciliationId);
+  }
+  return null;
+}
+
+function activeReceiptReversalAmount(database, sourceKind, reconciliationId) {
+  const sourceColumn = sourceKind === 'cycle' ? 'cycle_reconciliation_id' : 'funding_pool_reconciliation_id';
+  return database.prepare(`
+    SELECT COALESCE(SUM(reversals.amount_cents), 0) AS amountCents
+    FROM financial_receipt_reversals AS reversals
+    LEFT JOIN financial_receipt_reversal_reviews AS reviews ON reviews.reversal_id = reversals.id
+    WHERE reversals.source_kind = ? AND reversals.${sourceColumn} = ?
+      AND (reviews.decision IS NULL OR reviews.decision = 'approved')
+  `).get(sourceKind, reconciliationId).amountCents;
+}
+
+export function createFinancialReceiptReversal(database, {
+  sourceKind, reconciliationId, reversalType, amountCents, externalReference,
+  idempotencyKey, reason, submittedByUserId, requestId, now = Date.now(),
+}) {
+  if (!['cycle', 'funding_pool'].includes(sourceKind)) {
+    throw serviceError('INVALID_REVERSAL_SOURCE', 'La source doit être un rapprochement de cycle ou du pool global.');
+  }
+  reconciliationId = requiredIdentifier(reconciliationId, 'L’identifiant du rapprochement source');
+  submittedByUserId = requiredIdentifier(submittedByUserId, 'L’identifiant de l’administrateur');
+  if (!['refund', 'chargeback', 'provider_reversal', 'cancelled', 'invalidated'].includes(reversalType)) {
+    throw serviceError('INVALID_REVERSAL_TYPE', 'Le type de contrepassation est invalide.');
+  }
+  if (!amountIsSafe(amountCents)) throw serviceError('INVALID_REVERSAL_AMOUNT', 'Le montant de contrepassation doit être positif en centimes EUR entiers.');
+  const reference = requiredText(externalReference, 1, 200, 'INVALID_REVERSAL_REFERENCE', 'La référence externe de contrepassation');
+  const key = requiredText(idempotencyKey, 1, 200, 'INVALID_IDEMPOTENCY_KEY', 'La clé d’idempotence');
+  const note = requiredText(reason, 8, 500, 'INVALID_REASON', 'La justification de contrepassation');
+  const submittedAt = new Date(now).toISOString();
+
+  return database.transaction(() => {
+    requireActiveAdmin(database, submittedByUserId);
+    const source = approvedReceiptSource(database, sourceKind, reconciliationId);
+    if (!source) throw serviceError('RECEIPT_NOT_APPROVED', 'Une contrepassation exige un encaissement EUR précédemment approuvé et sa preuve courante.');
+    if (reference === source.externalReference) {
+      throw serviceError('INVALID_REVERSAL_REFERENCE', 'La référence de contrepassation doit être différente de celle de l’encaissement source.');
+    }
+    const sourceIdColumn = sourceKind === 'cycle' ? 'cycle_reconciliation_id' : 'funding_pool_reconciliation_id';
+    const existingByKey = database.prepare(`
+      SELECT id, reversal_type AS reversalType, amount_cents AS amountCents,
+        external_reference AS externalReference, reason, submitted_by_user_id AS submittedByUserId
+      FROM financial_receipt_reversals
+      WHERE source_kind = ? AND ${sourceIdColumn} = ? AND idempotency_key = ?
+    `).get(sourceKind, reconciliationId, key);
+    if (existingByKey) {
+      if (existingByKey.reversalType === reversalType && existingByKey.amountCents === amountCents
+        && existingByKey.externalReference === reference && existingByKey.reason === note
+        && existingByKey.submittedByUserId === submittedByUserId) {
+        const review = database.prepare(`
+          SELECT decision FROM financial_receipt_reversal_reviews WHERE reversal_id = ?
+        `).get(existingByKey.id);
+        return { id: existingByKey.id, created: false, state: review?.decision ?? 'pending_review' };
+      }
+      throw serviceError('IDEMPOTENCY_CONFLICT', 'Cette clé désigne déjà une autre contrepassation.');
+    }
+    const duplicateReference = database.prepare(`
+      SELECT id FROM financial_receipt_reversals
+      WHERE source_kind = ? AND ${sourceIdColumn} = ? AND external_reference = ?
+    `).get(sourceKind, reconciliationId, reference);
+    if (duplicateReference) {
+      throw serviceError('REVERSAL_DUPLICATE_REFERENCE', 'Cette référence externe de remboursement ou reprise est déjà enregistrée.');
+    }
+    const remainingCents = source.amountCents - activeReceiptReversalAmount(database, sourceKind, reconciliationId);
+    if (amountCents > remainingCents) {
+      throw serviceError('REVERSAL_EXCEEDS_SOURCE', `La contrepassation dépasse le solde non contrepassé de ${remainingCents} centimes.`);
+    }
+
+    const id = randomUUID();
+    database.prepare(`
+      INSERT INTO financial_receipt_reversals (
+        id, source_kind, cycle_reconciliation_id, funding_pool_reconciliation_id,
+        reversal_type, amount_cents, external_reference, idempotency_key, reason,
+        submitted_by_user_id, submitted_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(id, sourceKind, sourceKind === 'cycle' ? reconciliationId : null,
+      sourceKind === 'funding_pool' ? reconciliationId : null, reversalType,
+      amountCents, reference, key, note, submittedByUserId, submittedAt);
+    appendAudit(database, {
+      actorUserId: submittedByUserId, action: 'finance.receipt_reversal_submitted',
+      targetKind: 'financial_receipt_reversal', targetId: id,
+      reason: `${reversalType} déclaré pour ${amountCents} centimes EUR sur ${source.externalReference}. ${note}`,
+      requestId,
+    });
+    return {
+      id, created: true, state: 'pending_review', sourceKind,
+      reconciliationId, amountCents, reversalType, remainingCents: remainingCents - amountCents,
+      availableCents: sourceKind === 'funding_pool'
+        ? getVerifiedFundingPoolSummary(database).availableCents
+        : getVerifiedFundingSummary(database, source.contestId).availableCents,
+      manualInterventionRequired: false,
+    };
+  }).immediate();
+}
+
+export function reviewFinancialReceiptReversal(database, {
+  reversalId, decision, reason, reviewerUserId, requestId, now = Date.now(),
+}) {
+  reversalId = requiredIdentifier(reversalId, 'L’identifiant de contrepassation');
+  reviewerUserId = requiredIdentifier(reviewerUserId, 'L’identifiant du réviseur');
+  if (!['approved', 'rejected'].includes(decision)) {
+    throw serviceError('INVALID_RECONCILIATION_DECISION', 'La décision doit être approved ou rejected.');
+  }
+  const reviewReason = requiredText(reason, 8, 240, 'INVALID_REASON', 'Le motif de revue');
+  return database.transaction(() => {
+    requireActiveAdmin(database, reviewerUserId);
+    const reversal = database.prepare(`
+      SELECT reversals.id, reversals.source_kind AS sourceKind,
+        reversals.cycle_reconciliation_id AS cycleReconciliationId,
+        reversals.funding_pool_reconciliation_id AS fundingPoolReconciliationId,
+        reversals.reversal_type AS reversalType, reversals.amount_cents AS amountCents,
+        reversals.external_reference AS externalReference, reversals.reason,
+        reversals.submitted_by_user_id AS submittedByUserId,
+        COALESCE(cycle_receipt.submitted_by_user_id, pool_receipt.submitted_by_user_id) AS sourceSubmittedByUserId,
+        cycle_receipt.contest_id AS contestId
+      FROM financial_receipt_reversals AS reversals
+      LEFT JOIN contest_financial_reconciliations AS cycle_receipt
+        ON cycle_receipt.id = reversals.cycle_reconciliation_id
+      LEFT JOIN contest_funding_pool_reconciliations AS pool_receipt
+        ON pool_receipt.id = reversals.funding_pool_reconciliation_id
+      WHERE reversals.id = ?
+    `).get(reversalId);
+    if (!reversal) throw serviceError('REVERSAL_NOT_FOUND', 'Contrepassation introuvable.');
+    const existingReview = database.prepare(`
+      SELECT id, reviewer_user_id AS reviewerUserId, decision, reason, reviewed_at AS reviewedAt
+      FROM financial_receipt_reversal_reviews WHERE reversal_id = ?
+    `).get(reversalId);
+    if (existingReview) {
+      if (existingReview.reviewerUserId === reviewerUserId && existingReview.decision === decision
+        && existingReview.reason === reviewReason) {
+        return {
+          id: existingReview.id, reversalId, decision, created: false,
+          reviewedAt: existingReview.reviewedAt, manualInterventionRequired: false,
+        };
+      }
+      throw serviceError('REVERSAL_ALREADY_REVIEWED', 'Cette contrepassation a déjà reçu une décision indépendante.');
+    }
+    if (reviewerUserId === reversal.submittedByUserId || reviewerUserId === reversal.sourceSubmittedByUserId) {
+      throw serviceError('INDEPENDENT_REVIEW_REQUIRED', 'Le déposant de la contrepassation ou de l’encaissement source ne peut pas la valider.');
+    }
+
+    const id = randomUUID();
+    const reviewedAt = new Date(now).toISOString();
+    database.prepare(`
+      INSERT INTO financial_receipt_reversal_reviews (
+        id, reversal_id, reviewer_user_id, decision, reason, reviewed_at
+      ) VALUES (?, ?, ?, ?, ?, ?)
+    `).run(id, reversalId, reviewerUserId, decision, reviewReason, reviewedAt);
+    appendAudit(database, {
+      actorUserId: reviewerUserId, action: `finance.receipt_reversal_${decision}`,
+      targetKind: 'financial_receipt_reversal', targetId: reversalId,
+      reason: reviewReason, requestId,
+    });
+
+    const affectedContestIds = reversal.sourceKind === 'cycle'
+      ? [reversal.contestId]
+      : database.prepare(`
+        SELECT DISTINCT contest_id AS contestId FROM contest_cycle_funding_reservations
+        WHERE reconciliation_id = ? ORDER BY contest_id
+      `).all(reversal.fundingPoolReconciliationId).map((row) => row.contestId);
+    const affectedCycles = affectedContestIds.map((contestId) => ({
+      contestId,
+      ...getVerifiedFundingSummary(database, contestId),
+    }));
+    const fundingPool = getVerifiedFundingPoolSummary(database);
+    const manualInterventionRequired = decision === 'approved' && affectedCycles.some((cycle) =>
+      cycle.reservationShortfallCents > 0 || cycle.allocatedShortfallCents > 0 || cycle.availableCents < 0);
+    return {
+      id, reversalId, decision, reviewedAt, created: true,
+      affectedCycles, fundingPool,
+      manualInterventionRequired,
+      warning: manualInterventionRequired
+        ? 'La contrepassation a réduit des fonds déjà réservés/alloués. Aucune récompense existante n’a été retirée automatiquement; intervention humaine requise.'
+        : null,
+    };
+  }).immediate();
+}
+
+function financialReceiptReversalRows(database) {
+  return database.prepare(`
+    SELECT reversals.id, reversals.source_kind AS sourceKind,
+      COALESCE(reversals.cycle_reconciliation_id, reversals.funding_pool_reconciliation_id) AS reconciliationId,
+      cycle_receipt.contest_id AS contestId, contests.cycle_number AS cycleNumber,
+      COALESCE(cycle_receipt.external_reference, pool_receipt.external_reference) AS sourceReference,
+      COALESCE(cycle_receipt.amount_cents, pool_receipt.amount_cents) AS sourceAmountCents,
+      COALESCE(cycle_receipt.provider_id, pool_receipt.provider_id) AS providerId,
+      providers.display_name AS provider,
+      reversals.reversal_type AS reversalType, reversals.amount_cents AS amountCents,
+      reversals.external_reference AS externalReference, reversals.idempotency_key AS idempotencyKey,
+      reversals.reason, reversals.submitted_by_user_id AS submittedByUserId,
+      COALESCE(cycle_receipt.submitted_by_user_id, pool_receipt.submitted_by_user_id) AS sourceSubmittedByUserId,
+      COALESCE(NULLIF(submitters.pseudonym, ''), submitters.email) AS submittedBy,
+      reversals.submitted_at AS submittedAt, reviews.decision, reviews.reason AS reviewReason,
+      reviews.reviewer_user_id AS reviewerUserId,
+      COALESCE(NULLIF(reviewers.pseudonym, ''), reviewers.email) AS reviewer,
+      reviews.reviewed_at AS reviewedAt
+    FROM financial_receipt_reversals AS reversals
+    LEFT JOIN contest_financial_reconciliations AS cycle_receipt
+      ON cycle_receipt.id = reversals.cycle_reconciliation_id
+    LEFT JOIN contest_funding_pool_reconciliations AS pool_receipt
+      ON pool_receipt.id = reversals.funding_pool_reconciliation_id
+    LEFT JOIN leaderboard_contests AS contests ON contests.id = cycle_receipt.contest_id
+    JOIN advertising_providers AS providers
+      ON providers.id = COALESCE(cycle_receipt.provider_id, pool_receipt.provider_id)
+    JOIN users AS submitters ON submitters.id = reversals.submitted_by_user_id
+    LEFT JOIN financial_receipt_reversal_reviews AS reviews ON reviews.reversal_id = reversals.id
+    LEFT JOIN users AS reviewers ON reviewers.id = reviews.reviewer_user_id
+    ORDER BY reversals.submitted_at DESC, reversals.id DESC LIMIT 500
+  `).all();
 }
 
 export function recordProviderRevenueEntry(database, {
@@ -922,6 +1335,11 @@ export function fundCycleRewards(database, {
       return { contestId, cycleNumber: contest.cycleNumber, fundedCents: 0, created: false, allocationCount: allocationCount() };
     }
 
+    const currentFunding = getVerifiedFundingSummary(database, contestId);
+    if (currentFunding.reservationShortfallCents > 0 || currentFunding.allocatedShortfallCents > 0) {
+      throw serviceError('INSUFFICIENT_VERIFIED_FUNDS', 'Une contrepassation a rendu une réservation ou une allocation insuffisante; aucune nouvelle allocation n’est effectuée avant intervention humaine.');
+    }
+
     const sources = [
       ...approvedCycleFundingReservationBalances(database, contestId).map((row) => ({
         ...row, kind: 'pool', id: row.reservationId,
@@ -1030,6 +1448,7 @@ export function getAdminFinancialOverview(database) {
   `).all();
   const reconciliations = reconciliationRows(database);
   const fundingPoolReconciliations = fundingPoolReconciliationRows(database);
+  const receiptReversals = financialReceiptReversalRows(database);
   const fundingPoolSummary = getVerifiedFundingPoolSummary(database);
   const cycleAllocations = database.prepare(`
     SELECT allocations.id, allocations.contest_id AS contestId,
@@ -1092,7 +1511,7 @@ export function getAdminFinancialOverview(database) {
   for (const row of reconciliations) {
     if (row.decision === 'approved') {
       const aggregate = mergeProviderCycle(providerCycleMap, { ...row, currencyCode: row.currencyCode });
-      aggregate.collectedMinorUnits += row.amountCents;
+      aggregate.collectedMinorUnits += row.netAmountCents;
     }
   }
   const providerCycle = [...providerCycleMap.values()].sort((a, b) => a.cycleNumber - b.cycleNumber || a.provider.localeCompare(b.provider) || a.currencyCode.localeCompare(b.currencyCode));
@@ -1110,10 +1529,10 @@ export function getAdminFinancialOverview(database) {
     totals.confirmedMinorUnits += entry.confirmedMinorUnits;
   }
   for (const reconciliation of reconciliations) {
-    if (reconciliation.decision === 'approved') totalsFor(reconciliation.currencyCode).collectedMinorUnits += reconciliation.amountCents;
+    if (reconciliation.decision === 'approved') totalsFor(reconciliation.currencyCode).collectedMinorUnits += reconciliation.netAmountCents;
   }
   for (const reconciliation of fundingPoolReconciliations) {
-    if (reconciliation.decision === 'approved') totalsFor(reconciliation.currencyCode).collectedMinorUnits += reconciliation.amountCents;
+    if (reconciliation.decision === 'approved') totalsFor(reconciliation.currencyCode).collectedMinorUnits += reconciliation.netAmountCents;
   }
   const revenueTotals = [...totalsMap.values()].sort((a, b) => a.currencyCode.localeCompare(b.currencyCode));
 
@@ -1145,7 +1564,8 @@ export function getAdminFinancialOverview(database) {
       paidCents: payouts.paidCents,
       waitingCents,
       canFundRewards: cycle.phase === 'finalized' && waitingCents > 0
-        && funding.availableCents >= waitingCents && ineligiblePayoutCount === 0,
+        && funding.availableCents >= waitingCents && ineligiblePayoutCount === 0
+        && funding.reservationShortfallCents === 0 && funding.allocatedShortfallCents === 0,
     };
   });
 
@@ -1194,6 +1614,28 @@ export function getAdminFinancialOverview(database) {
       code: 'funding_pool_reconciliation_pending',
       reconciliationId: reconciliation.id,
       message: `Encaissement global ${reconciliation.externalReference} en attente d’examen indépendant; il ne finance aucun cycle avant approbation.`,
+    });
+  }
+  for (const reversal of receiptReversals) {
+    if (!reversal.decision) alerts.push({
+      code: 'financial_receipt_reversal_pending',
+      cycleNumber: reversal.cycleNumber ?? undefined,
+      reconciliationId: reversal.reconciliationId,
+      message: `Contrepassation ${reversal.reversalType} de ${reversal.amountCents} centimes sur ${reversal.sourceReference} en attente d’une revue indépendante; ce montant est temporairement exclu des fonds disponibles.`,
+    });
+  }
+  if (fundingPoolSummary.reservationShortfallCents > 0) alerts.push({
+    code: 'funding_pool_reservation_shortfall',
+    message: `Contrepassations approuvées : ${fundingPoolSummary.reservationShortfallCents} centimes de réservations du pool ne sont plus couverts. Bloquer les nouveaux cycles et demander une intervention humaine; aucune récompense n’a été retirée automatiquement.`,
+  });
+  if (fundingPoolSummary.pendingReservationExposureCents > 0) alerts.push({
+    code: 'funding_pool_pending_reversal_exposure',
+    message: `Une contrepassation en attente affecte ${fundingPoolSummary.pendingReservationExposureCents} centimes déjà réservés; le montant est bloqué jusqu’à revue.`,
+  });
+  for (const cycle of cycles) {
+    if (cycle.reservationShortfallCents > 0 || cycle.allocatedShortfallCents > 0) alerts.push({
+      code: 'cycle_funding_reversal_shortfall', cycleNumber: cycle.cycleNumber,
+      message: `Contrepassation ou exposition de contrepassation : ${cycle.reservationShortfallCents} centimes de réservations et ${cycle.allocatedShortfallCents} centimes d’allocations ne sont plus couverts. Intervention humaine requise; aucune récompense existante n’est retirée automatiquement.`,
     });
   }
   for (const cycle of cycles) {
@@ -1278,6 +1720,16 @@ export function getAdminFinancialOverview(database) {
       provider: entry.provider, amountMinorUnits: entry.amountCents, currencyCode: entry.currencyCode,
       reference: entry.externalReference, reason: entry.reviewReason, occurredAt: entry.submittedAt,
     })),
+    ...receiptReversals.map((entry) => ({
+      id: `receipt-reversal:${entry.id}`, kind: 'financial_receipt_reversal', operation: entry.reversalType,
+      stage: entry.decision === 'approved' ? 'contra_entry' : 'pending_review',
+      state: entry.decision ?? 'pending_review', contestId: entry.contestId,
+      cycleNumber: entry.cycleNumber, providerId: entry.providerId, provider: entry.provider,
+      amountMinorUnits: entry.decision === 'approved' ? -entry.amountCents : null,
+      currencyCode: 'EUR', reference: entry.externalReference,
+      reason: `${entry.sourceReference} · ${entry.reason}${entry.reviewReason ? ` · Revue : ${entry.reviewReason}` : ''}`,
+      occurredAt: entry.reviewedAt ?? entry.submittedAt,
+    })),
     ...reviews.map((entry) => ({
       id: `review:${entry.id}`, kind: 'reconciliation_review', operation: entry.decision,
       stage: 'review', state: entry.decision, contestId: entry.contestId,
@@ -1301,7 +1753,9 @@ export function getAdminFinancialOverview(database) {
     fundingPool: {
       ...fundingPoolSummary,
       reconciliations: fundingPoolReconciliations,
+      reversals: receiptReversals.filter((entry) => entry.sourceKind === 'funding_pool'),
     },
+    receiptReversals,
     revenueTotals,
     providerCycle,
     reconciliations,

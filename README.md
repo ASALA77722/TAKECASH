@@ -6,11 +6,13 @@ Prototype web français de pré-lancement, avec identité visuelle originale ver
 
 ## État actuel — infrastructure locale, pas service de production
 
-L’interface a été recentrée sur les **publicités vidéo uniquement**. Les compteurs, profils, revenus et événements fictifs en `localStorage` ainsi que la console de simulation ont été retirés ; `/app/classement` lit désormais un aperçu public anonymisé depuis l’API persistante, sans inventer de cycle ou de participant.
+L’interface a été recentrée sur les **publicités vidéo uniquement**. Les compteurs, profils, revenus et événements fictifs en `localStorage` ainsi que la console de simulation ont été retirés ; en mode normal, `/app/classement` lit l’API persistante sans inventer de cycle ou de participant. Une exception de classement d’affichage, exclusivement privée et entièrement synthétique, est décrite dans [`docs/private-demo-deployment.md`](docs/private-demo-deployment.md).
 
 Une API Node et une base SQLite persistante fournissent les comptes/sessions, le cycle de vie vidéo, le classement, les contestations, les corrections compensatoires, le registre financier par étape/devise et l’audit. La console `/admin/securise` utilise cette API. La finalisation d’un cycle après les 24 h attend une approbation explicite et motivée d’un administrateur actif. Le premier admin se crée par commande CLI et les rôles sont vérifiés côté serveur. Docker, la configuration de production et les sauvegardes chiffrées locales sont préparés ; aucun serveur distant, volume hébergé ou stockage de sauvegarde hors site n’est connecté.
 
-**Aucune donnée de démonstration n’est importée dans SQLite.** Le backend ne compte actuellement aucun événement réel : aucun fournisseur, adaptateur protocolaire, callback public ni secret réel n’est intégré. Le helper HMAC générique sert uniquement aux tests et ne prouve la compatibilité d’aucun fournisseur. Aucun fonds réel n’a été rapproché et aucun paiement ou portefeuille n’est connecté. Les brouillons PostgreSQL dans `database/001_core.sql` et `database/002_leaderboards.sql` restent non exécutés ; la seule base locale prise en charge est SQLite, avec les migrations additives `001` à `006`. La migration `003` préserve les lignes historiques et ajoute des contrôles financiers sans préremplir de fournisseur, revenu, justificatif, fonds ou paiement. Les migrations `004` et `005` ajoutent les structures d’authentification et d’e-mail sans toucher aux sessions membre, au registre financier, au classement ni aux snapshots existants. La migration `006` ajoute un pool global de fonds prouvés et approuvés indépendamment, sans préremplir aucun encaissement, ainsi que des réservations transactionnelles obligatoires avant l’ouverture de chaque nouveau cycle. Le détail des impacts est dans [`database/README.md`](database/README.md).
+**En mode normal, aucune donnée de démonstration n’est importée dans SQLite.** Le backend ne compte actuellement aucun événement réel : aucun fournisseur, adaptateur protocolaire, callback public ni secret réel n’est intégré. Le helper HMAC générique sert uniquement aux tests et ne prouve la compatibilité d’aucun fournisseur. Aucun fonds réel n’a été rapproché et aucun paiement ou portefeuille n’est connecté. Les brouillons PostgreSQL dans `database/001_core.sql` et `database/002_leaderboards.sql` restent non exécutés ; la seule base locale prise en charge est SQLite, avec les migrations additives `001` à `008`. La migration `003` préserve les lignes historiques et ajoute des contrôles financiers sans préremplir de fournisseur, revenu, justificatif, fonds ou paiement. Les migrations `004` et `005` ajoutent les structures d’authentification et d’e-mail sans toucher aux sessions membre, au registre financier, au classement ni aux snapshots existants. La migration `006` ajoute un pool global de fonds prouvés et approuvés indépendamment, sans préremplir aucun encaissement, ainsi que des réservations transactionnelles obligatoires avant l’ouverture de chaque nouveau cycle. Les migrations `007` et `008` ajoutent respectivement les contre-écritures financières revues indépendamment et le workflow des droits membre. Aucun fournisseur, fonds ni paiement n’est ajouté par ces migrations. Le détail des impacts est dans [`database/README.md`](database/README.md).
+
+Le mode démo privée est une préparation distincte, jamais activée par défaut : accès Basic Auth/TLS, rangs en mémoire explicitement synthétiques et, après autorisation seulement, un compte membre `@takecash.invalid` sur une nouvelle base dédiée. Il n’inclut aucun admin, fournisseur, paiement ou donnée personnelle réelle. Voir [`docs/private-demo-deployment.md`](docs/private-demo-deployment.md) et le guide Railway Free [`docs/railway-private-demo.md`](docs/railway-private-demo.md) ; aucun compte ni service n’a été créé et rien n’a été déployé.
 
 ### Présent dans le dépôt
 
@@ -51,11 +53,11 @@ npm run db:migrate
 Dans deux terminaux :
 
 ```bash
-npm run start:api   # terminal 1, API locale :3001
-npm run dev         # terminal 2, interface Vite :5173
+npm run start:api   # terminal 1, API sur 127.0.0.1:3001
+npm run dev         # terminal 2, Vite sur 127.0.0.1:5173
 ```
 
-Vite transmet `/api` à l’API par un proxy serveur même origine. Le navigateur utilise des URLs relatives et n’appelle pas `localhost` directement. Contrôle de disponibilité : `GET /api/health`.
+Vite transmet `/api` à l’API par un proxy serveur même origine. Le navigateur utilise des URLs relatives et n’appelle pas `localhost` directement. Les binds locaux sont limités à loopback; pour le preview Arena derrière son proxy, utiliser les scripts distincts `npm run dev:arena` et `npm run preview:arena`. Voir [`docs/run-modes.md`](docs/run-modes.md). Contrôle de disponibilité : `GET /api/health`.
 
 Créer un admin de développement en ajoutant temporairement `TAKECASH_ADMIN_EMAIL` et `TAKECASH_ADMIN_PASSWORD` dans le fichier `.env` (ignoré par Git), puis :
 

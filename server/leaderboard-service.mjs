@@ -36,14 +36,56 @@ function parseReviewEndsAt(value) {
   return Date.parse(value);
 }
 
-function safePseudonym(row) {
-  return row.pseudonym?.trim() || `Membre-${row.user_id.slice(0, 6)}`;
+function administratorHandledContestDispute(database, contestId, reviewerUserId) {
+  if (typeof reviewerUserId !== 'string' || !reviewerUserId) return false;
+  // Disputes are linked to a contest, not a specific snapshot revision. Apply
+  // the stricter contest-wide rule: any recorded handler of any dispute in the
+  // contest is excluded from approving every provisional snapshot revision.
+  return Boolean(database.prepare(`
+    SELECT 1
+    FROM contest_disputes AS disputes
+    WHERE disputes.contest_id = ?
+      AND (
+        disputes.assigned_to_user_id = ?
+        OR EXISTS (
+          SELECT 1 FROM audit_log AS audit
+          WHERE audit.target_kind = 'dispute'
+            AND audit.target_id = disputes.id
+            AND audit.actor_user_id = ?
+            AND audit.action IN (
+              'contest.dispute_investigating',
+              'contest.dispute_resolved',
+              'contest.dispute_rejected'
+            )
+        )
+      )
+    LIMIT 1
+  `).get(contestId, reviewerUserId, reviewerUserId));
+}
+
+function safePseudonym(row, position = null) {
+  if (row?.state === 'closed' || row?.userState === 'closed') return 'Compte fermé';
+  const pseudonym = typeof row?.pseudonym === 'string' ? row.pseudonym.trim() : '';
+  if (pseudonym) return pseudonym;
+  return Number.isSafeInteger(position) && position > 0
+    ? `Participant ${String(position).padStart(2, '0')}`
+    : 'Membre sans pseudo';
+}
+
+function publicPseudonym(value, position, accountClosed = false) {
+  if (accountClosed) return 'Compte fermé';
+  const pseudonym = typeof value === 'string' ? value.trim() : '';
+  // Older snapshots stored the first six characters of a member ID when no
+  // pseudonym was set. Redact that legacy fallback at the public API boundary.
+  return !pseudonym || /^Membre-[0-9a-f]{6}$/i.test(pseudonym)
+    ? `Participant ${String(position).padStart(2, '0')}`
+    : pseudonym;
 }
 
 function orderedParticipants(database, contestId) {
   return database.prepare(`
     SELECT participants.user_id, participants.validated_video_ads, participants.last_counted_at,
-      users.pseudonym
+      users.pseudonym, users.state
     FROM contest_participants AS participants
     JOIN users ON users.id = participants.user_id
     WHERE participants.contest_id = ? AND participants.validated_video_ads > 0
@@ -72,8 +114,40 @@ function insertSnapshot(database, contest, kind, revision, actorUserId = null) {
   `);
   rows.forEach((row, index) => {
     const position = index + 1;
-    insertRow.run(snapshotId, row.user_id, position, safePseudonym(row), row.validated_video_ads, getPrizeForRank(position), row.last_counted_at);
+    insertRow.run(snapshotId, row.user_id, position, safePseudonym(row, position), row.validated_video_ads, getPrizeForRank(position), row.last_counted_at);
   });
+  return { id: snapshotId, rows };
+}
+
+function insertFinalSnapshotFromApprovedProvisional(database, contest, revision, provisionalSnapshotId) {
+  const snapshotId = randomUUID();
+  const previous = revision > 1
+    ? database.prepare('SELECT id FROM leaderboard_snapshots WHERE contest_id = ? AND kind = \'final\' AND revision = ?')
+      .get(contest.id, revision - 1)
+    : null;
+  database.prepare(`
+    INSERT INTO leaderboard_snapshots (
+      id, contest_id, kind, revision, supersedes_snapshot_id,
+      generated_at, generated_by_user_id, rules_version
+    ) VALUES (?, ?, 'final', ?, ?, ?, NULL, 'leaderboard-v1')
+  `).run(snapshotId, contest.id, revision, previous?.id ?? null, new Date().toISOString());
+
+  const rows = database.prepare(`
+    SELECT user_id, position, pseudonym_snapshot, validated_video_ads, prize_cents, tie_break_at
+    FROM leaderboard_snapshot_rows
+    WHERE snapshot_id = ?
+    ORDER BY position ASC
+  `).all(provisionalSnapshotId);
+  const insertRow = database.prepare(`
+    INSERT INTO leaderboard_snapshot_rows (
+      snapshot_id, user_id, position, pseudonym_snapshot,
+      validated_video_ads, prize_cents, tie_break_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+  rows.forEach((row) => insertRow.run(
+    snapshotId, row.user_id, row.position, row.pseudonym_snapshot,
+    row.validated_video_ads, row.prize_cents, row.tie_break_at,
+  ));
   return { id: snapshotId, rows };
 }
 
@@ -555,6 +629,11 @@ export function approveContestFinalization(database, { contestId, reviewerUserId
       error.code = 'FINALIZATION_SNAPSHOT_INCOMPLETE';
       throw error;
     }
+    if (administratorHandledContestDispute(database, contest.id, reviewerUserId)) {
+      const error = new Error('An administrator who handled a dispute in this contest cannot approve its provisional snapshot.');
+      error.code = 'FINALIZATION_REVIEWER_HANDLED_DISPUTE';
+      throw error;
+    }
     const latestReview = database.prepare(`
       SELECT decision FROM contest_finalization_reviews
       WHERE contest_id = ? AND provisional_snapshot_id = ?
@@ -691,7 +770,9 @@ export function finalizeExpiredContests(database, now = Date.now()) {
       }
 
       const currentRevision = database.prepare("SELECT COALESCE(MAX(revision), 0) AS revision FROM leaderboard_snapshots WHERE contest_id = ? AND kind = 'final'").get(contest.id).revision;
-      const snapshot = insertSnapshot(database, contest, 'final', currentRevision + 1);
+      const snapshot = insertFinalSnapshotFromApprovedProvisional(
+        database, contest, currentRevision + 1, provisionalSnapshot.id,
+      );
       if (snapshot.rows.length !== TOP_RANK_COUNT) throw new Error('Final snapshot must contain exactly 100 ranked participants.');
 
       // Legacy contest_funding counters are not authoritative. Rewards stay
@@ -704,9 +785,9 @@ export function finalizeExpiredContests(database, now = Date.now()) {
           state, reason, created_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
-      snapshot.rows.forEach((row, index) => {
-        const position = index + 1;
-        const amount = getPrizeForRank(position);
+      snapshot.rows.forEach((row) => {
+        const position = row.position;
+        const amount = row.prize_cents;
         const payoutId = randomUUID();
         insertPayout.run(
           payoutId, contest.id, row.user_id, snapshot.id, position, amount, payoutState,
@@ -782,7 +863,7 @@ export function getCurrentLeaderboard(database, userId) {
   if (!current) return { current: null, rows: [], currentUser: null, activity: [], history: [] };
 
   const ranked = orderedParticipants(database, current.id).map((row, index) => ({
-    pseudonym: safePseudonym(row),
+    pseudonym: safePseudonym(row, index + 1),
     validatedAds: row.validated_video_ads,
     position: index + 1,
     rewardCents: getPrizeForRank(index + 1),
@@ -809,7 +890,7 @@ export function getCurrentLeaderboard(database, userId) {
       user.validated_video_ads, user.last_counted_at, user.user_id).position;
     currentUser = {
       userId: user.user_id,
-      pseudonym: safePseudonym(user),
+      pseudonym: safePseudonym(user, position),
       validatedAds: user.validated_video_ads,
       position,
       rewardCents: getPrizeForRank(position),
@@ -863,7 +944,7 @@ export function getPublicLeaderboard(database) {
   const current = currentContestRow(database);
   const rows = current ? orderedParticipants(database, current.id).map((row, index) => ({
     position: index + 1,
-    pseudonym: safePseudonym(row),
+    pseudonym: publicPseudonym(safePseudonym(row, index + 1), index + 1),
     validatedAds: row.validated_video_ads,
     rewardCents: getPrizeForRank(index + 1),
   })) : [];
@@ -875,12 +956,17 @@ export function getPublicLeaderboard(database) {
       ORDER BY revision DESC LIMIT 1
     `).get(contest.id);
     const archivedRows = snapshot ? database.prepare(`
-      SELECT position, pseudonym_snapshot AS pseudonym,
-        validated_video_ads AS validatedAds, prize_cents AS rewardCents
-      FROM leaderboard_snapshot_rows
-      WHERE snapshot_id = ?
-      ORDER BY position ASC
-    `).all(snapshot.id) : [];
+      SELECT rows.position, rows.pseudonym_snapshot AS pseudonym,
+        rows.validated_video_ads AS validatedAds, rows.prize_cents AS rewardCents,
+        users.state AS userState
+      FROM leaderboard_snapshot_rows AS rows
+      JOIN users ON users.id = rows.user_id
+      WHERE rows.snapshot_id = ?
+      ORDER BY rows.position ASC
+    `).all(snapshot.id).map((row) => {
+      const { userState, ...publicRow } = row;
+      return { ...publicRow, pseudonym: publicPseudonym(row.pseudonym, row.position, userState === 'closed') };
+    }) : [];
     return { ...contestView(contest), rows: archivedRows };
   });
   return { current: contestView(current), rows, history: archived };
@@ -898,11 +984,16 @@ export function getLeaderboardHistory(database, userId) {
       SELECT snapshot_rows.pseudonym_snapshot AS pseudonym,
         snapshot_rows.position,
         snapshot_rows.validated_video_ads AS validatedAds,
-        snapshot_rows.prize_cents AS rewardCents
+        snapshot_rows.prize_cents AS rewardCents,
+        users.state AS userState
       FROM leaderboard_snapshot_rows AS snapshot_rows
+      JOIN users ON users.id = snapshot_rows.user_id
       WHERE snapshot_rows.snapshot_id = ?
       ORDER BY snapshot_rows.position ASC
-    `).all(snapshot.id) : [];
+    `).all(snapshot.id).map((row) => {
+      const { userState, ...publicRow } = row;
+      return { ...publicRow, pseudonym: publicPseudonym(row.pseudonym, row.position, userState === 'closed') };
+    }) : [];
     const userPayout = database.prepare(`
       SELECT state AS status, reason, amount_cents AS rewardCents, position
       FROM contest_payouts WHERE contest_id = ? AND user_id = ?
@@ -912,20 +1003,20 @@ export function getLeaderboardHistory(database, userId) {
   });
 }
 
-export function getAdminLeaderboardOverview(database, now = Date.now()) {
+export function getAdminLeaderboardOverview(database, now = Date.now(), reviewerUserId = null) {
   const current = currentContestRow(database);
   const history = database.prepare("SELECT * FROM leaderboard_contests WHERE phase = 'finalized' ORDER BY cycle_number DESC").all();
   const currentRows = current ? orderedParticipants(database, current.id).map((row, index) => ({
     position: index + 1,
     userId: row.user_id,
-    pseudonym: safePseudonym(row),
+    pseudonym: safePseudonym(row, index + 1),
     validatedAds: row.validated_video_ads,
     rewardCents: getPrizeForRank(index + 1),
   })) : [];
   const disputes = database.prepare(`
     SELECT disputes.id, disputes.public_reference AS reference, disputes.contest_id AS contestId,
       contests.cycle_number AS cycleNumber, disputes.user_id AS userId,
-      COALESCE(NULLIF(users.pseudonym, ''), 'Membre-' || substr(users.id, 1, 6)) AS pseudonym,
+      COALESCE(NULLIF(users.pseudonym, ''), 'Membre sans pseudo') AS pseudonym,
       disputes.category, disputes.message, disputes.state, disputes.resolution,
       disputes.created_at AS createdAt, disputes.resolved_at AS resolvedAt
     FROM contest_disputes AS disputes
@@ -937,7 +1028,7 @@ export function getAdminLeaderboardOverview(database, now = Date.now()) {
     SELECT payouts.id, payouts.contest_id AS contestId, contests.cycle_number AS cycleNumber,
       payouts.user_id AS userId, payouts.position, payouts.amount_cents AS amountCents,
       payouts.state, payouts.reason, payouts.created_at AS createdAt,
-      COALESCE(NULLIF(users.pseudonym, ''), 'Membre-' || substr(users.id, 1, 6)) AS pseudonym
+      COALESCE(NULLIF(users.pseudonym, ''), 'Membre sans pseudo') AS pseudonym
     FROM contest_payouts AS payouts
     JOIN leaderboard_contests AS contests ON contests.id = payouts.contest_id
     JOIN users ON users.id = payouts.user_id
@@ -1006,6 +1097,7 @@ export function getAdminLeaderboardOverview(database, now = Date.now()) {
     : 0;
   let finalizationReview = null;
   let canApproveFinalization = false;
+  let finalizationReviewerConflict = false;
   if (current?.phase === 'provisional') {
     const snapshot = database.prepare(`
       SELECT id FROM leaderboard_snapshots WHERE contest_id = ? AND kind = 'provisional'
@@ -1026,8 +1118,14 @@ export function getAdminLeaderboardOverview(database, now = Date.now()) {
         && eligibleParticipantCount >= TOP_RANK_COUNT
         && snapshotRowCount === TOP_RANK_COUNT
         && finalizationReview?.decision !== 'approved';
+      finalizationReviewerConflict = reviewerUserId
+        ? administratorHandledContestDispute(database, current.id, reviewerUserId)
+        : false;
     }
   }
+  const canCurrentReviewerApproveFinalization = reviewerUserId
+    ? canApproveFinalization && !finalizationReviewerConflict
+    : canApproveFinalization;
   const currentBudget = current
     ? database.prepare('SELECT budget_required_cents AS requiredCents FROM contest_funding WHERE contest_id = ?').get(current.id)
     : null;
@@ -1056,6 +1154,8 @@ export function getAdminLeaderboardOverview(database, now = Date.now()) {
     eligibleParticipantCount,
     finalizationReview,
     canApproveFinalization,
+    canCurrentReviewerApproveFinalization,
+    finalizationReviewerConflict,
     currentFunding,
   };
 }
@@ -1067,7 +1167,7 @@ export function getAdminRecentEvents(database, limit = 100) {
       SELECT lifecycle.id, attempts.counted_event_id AS correctionEventId,
         attempts.contest_id AS contestId, contests.cycle_number AS cycleNumber,
         attempts.user_id AS userId,
-        COALESCE(NULLIF(users.pseudonym, ''), 'Membre-' || substr(users.id, 1, 6)) AS pseudonym,
+        COALESCE(NULLIF(users.pseudonym, ''), 'Membre sans pseudo') AS pseudonym,
         providers.display_name AS provider,
         substr(COALESCE(lifecycle.external_event_id, attempts.external_attempt_id), 1, 80) AS externalEventIdPreview,
         'video_ad' AS kind, lifecycle.state,
@@ -1106,7 +1206,7 @@ export function getAdminRecentEvents(database, limit = 100) {
       SELECT events.id, events.id AS correctionEventId,
         events.contest_id AS contestId, contests.cycle_number AS cycleNumber,
         events.user_id AS userId,
-        COALESCE(NULLIF(users.pseudonym, ''), 'Membre-' || substr(users.id, 1, 6)) AS pseudonym,
+        COALESCE(NULLIF(users.pseudonym, ''), 'Membre sans pseudo') AS pseudonym,
         providers.display_name AS provider,
         substr(events.external_event_id, 1, 80) AS externalEventIdPreview,
         'video_ad' AS kind,

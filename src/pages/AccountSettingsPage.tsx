@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, CircleAlert, Clock3, KeyRound, LockKeyhole, LogOut, Mail, MonitorSmartphone, ShieldCheck, Trash2, UserRound } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { apiRequest } from '../lib/api';
 
 type AccountUser = {
@@ -20,6 +20,11 @@ type AccountSession = {
   current: boolean;
 };
 type MfaStatus = { enabled: boolean; availableRecoveryCodes: number; stepUpRequired: boolean };
+type DeletionRequest = {
+  id: string; status: 'pending' | 'in_review' | 'approved' | 'rejected' | 'completed' | 'withdrawn';
+  submittedAt: string; updatedAt: string;
+  events: Array<{ action: string; reason: string; createdAt: string }>;
+};
 
 function formatDate(value: string) {
   const parsed = new Date(value);
@@ -35,6 +40,7 @@ export function AccountSettingsPage() {
   const [user, setUser] = useState<AccountUser | null>(null);
   const [sessions, setSessions] = useState<AccountSession[]>([]);
   const [mfa, setMfa] = useState<MfaStatus | null>(null);
+  const [deletionRequests, setDeletionRequests] = useState<DeletionRequest[]>([]);
   const [pseudonym, setPseudonym] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [emailChangePassword, setEmailChangePassword] = useState('');
@@ -48,14 +54,16 @@ export function AccountSettingsPage() {
     setUser(sessionResult.user);
     if (!sessionResult.user) return;
     setPseudonym(sessionResult.user.pseudonym ?? '');
-    const [sessionList, adminMfa] = await Promise.all([
+    const [sessionList, adminMfa, privacyRequests] = await Promise.all([
       apiRequest<{ sessions: AccountSession[] }>('/auth/sessions'),
       sessionResult.user.role === 'admin'
         ? apiRequest<MfaStatus>('/auth/mfa/status')
         : Promise.resolve(null),
+      apiRequest<{ requests: DeletionRequest[] }>('/privacy/deletion-requests'),
     ]);
     setSessions(sessionList.sessions);
     setMfa(adminMfa);
+    setDeletionRequests(privacyRequests.requests);
   }, []);
 
   useEffect(() => {
@@ -148,15 +156,63 @@ export function AccountSettingsPage() {
     finally { setBusy(false); }
   }
 
+  async function exportAccountData() {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const data = await apiRequest<unknown>('/privacy/data-export');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `takecash-account-export-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setNotice('Export JSON créé pour ce compte uniquement. Conserve le fichier en lieu sûr.');
+    } catch (exportError) { setError(errorText(exportError)); }
+    finally { setBusy(false); }
+  }
+
+  async function requestAccountClosure() {
+    if (!user || user.role !== 'member') return;
+    if (!window.confirm('Envoyer une demande de clôture et d’examen des données ? Le compte ne sera pas fermé immédiatement. Les écritures de classement, de contestation et de comptabilité peuvent devoir être conservées.')) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const result = await apiRequest<{ created: boolean; status: string }>('/privacy/deletion-requests', {
+        method: 'POST', body: JSON.stringify({}),
+      });
+      await refresh();
+      setNotice(result.created
+        ? 'Demande enregistrée pour revue. Ton compte reste actif jusqu’à une décision; aucune donnée n’a été effacée.'
+        : `Une demande est déjà en cours (${result.status}); aucun doublon n’a été créé.`);
+    } catch (requestError) { setError(errorText(requestError)); }
+    finally { setBusy(false); }
+  }
+
+  async function withdrawAccountClosure(request: DeletionRequest) {
+    if (!window.confirm('Retirer cette demande avant la clôture du compte ?')) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await apiRequest('/privacy/deletion-requests/withdraw', {
+        method: 'POST', body: JSON.stringify({ deletionRequestId: request.id }),
+      });
+      await refresh();
+      setNotice('La demande a été retirée; le compte et ses données restent inchangés.');
+    } catch (withdrawError) { setError(errorText(withdrawError)); }
+    finally { setBusy(false); }
+  }
+
   return (
     <div className="account-settings-page">
       <header className="account-settings__heading">
         <div><span className="eyebrow">VOTRE ESPACE PERSONNEL</span><h1>{settingsMode ? 'Sécurité et paramètres' : 'Profil du compte'}</h1><p>Gère les informations du compte et vérifie les sessions actives.</p></div>
         <span className="account-settings__badge"><ShieldCheck size={15} /> DONNÉES SERVEUR</span>
       </header>
-      <nav className="account-settings__tabs" aria-label="Pages du compte">
-        <Link className={!settingsMode ? 'is-active' : ''} to="/app/profil"><UserRound size={16} /> Profil</Link>
-        <Link className={settingsMode ? 'is-active' : ''} to="/app/parametres"><ShieldCheck size={16} /> Sécurité</Link>
+      <nav className="account-settings__tabs" aria-label="Pages du compte et informations">
+        <NavLink to="/app/profil" end className={({ isActive }) => isActive ? 'is-active' : ''}><UserRound size={16} /> Profil</NavLink>
+        <NavLink to="/app/parametres" end className={({ isActive }) => isActive ? 'is-active' : ''}><ShieldCheck size={16} /> Sécurité</NavLink>
+        <Link to="/confidentialite"><ShieldCheck size={16} /> Confidentialité</Link>
       </nav>
       {error && <div className="account-alert account-alert--error" role="alert"><CircleAlert size={16} />{error}</div>}
       {notice && <div className="account-alert account-alert--success" role="status" aria-live="polite"><CheckCircle2 size={16} />{notice}</div>}
@@ -220,6 +276,23 @@ export function AccountSettingsPage() {
             <div className="settings-panel__heading"><span><KeyRound size={18} /></span><div><h2 id="password-security-title">Mot de passe</h2><p>Les mots de passe sont dérivés et salés. Ils ne sont jamais stockés en clair.</p></div></div>
             <p className="settings-panel__copy">Un lien de réinitialisation à usage unique peut être demandé. Les sessions actives seront fermées après la modification.</p>
             <button className="button button--light" type="button" onClick={() => void requestPasswordRecovery()} disabled={busy}><Mail size={15} /> Demander un lien de réinitialisation</button>
+          </section>
+
+          <section className="settings-panel" aria-labelledby="data-rights-title">
+            <div className="settings-panel__heading"><span><ShieldCheck size={18} /></span><div><h2 id="data-rights-title">Données personnelles et demandes</h2><p>Export de ton compte, état d’une demande et procédure de clôture examinée.</p></div></div>
+            <p className="settings-panel__copy">L’export JSON est limité aux données rattachées à ta session; il exclut les mots de passe, jetons, empreintes de session et données des autres membres. Les catégories de données et les durées de conservation doivent être publiées et validées par l’organisation responsable avant la mise en production.</p>
+            <button className="button button--light" type="button" onClick={() => void exportAccountData()} disabled={busy}><ArrowRight size={15} /> Télécharger mon export JSON</button>
+            {user.role === 'member' && <div className="account-data-requests">
+              <h3>Demande de clôture / examen de l’effacement</h3>
+              <p>La demande est d’abord revue par un administrateur. La clôture révoque l’accès et masque le pseudo public; les rangs, contestations, récompenses, écritures d’audit et enregistrements comptables ne sont pas supprimés automatiquement. Une durée de conservation doit être déterminée selon les obligations applicables.</p>
+              {deletionRequests.length > 0 && <ul className="account-data-requests__list">{deletionRequests.map((request) => <li key={request.id}>
+                <div><strong>{request.status === 'pending' ? 'En attente' : request.status === 'in_review' ? 'En cours de revue' : request.status === 'approved' ? 'Clôture approuvée · en attente d’exécution' : request.status === 'rejected' ? 'Refusée' : request.status === 'withdrawn' ? 'Retirée' : 'Clôture enregistrée'}</strong><small>Envoyée le {formatDate(request.submittedAt)} · mise à jour le {formatDate(request.updatedAt)}</small>
+                  {request.events.slice(-2).map((event, index) => <small key={`${event.action}-${index}`}>{formatDate(event.createdAt)} · {event.reason}</small>)}</div>
+                {(request.status === 'pending' || request.status === 'in_review') && <button className="button button--light" type="button" onClick={() => void withdrawAccountClosure(request)} disabled={busy}>Retirer</button>}
+              </li>)}</ul>}
+              {!deletionRequests.some((request) => request.status === 'pending' || request.status === 'in_review' || request.status === 'approved') && <button className="button button--danger" type="button" onClick={() => void requestAccountClosure()} disabled={busy}>Demander la clôture et l’examen de mes données</button>}
+            </div>}
+            {user.role === 'admin' && <p className="settings-panel__copy">La clôture d’un compte administrateur nécessite une procédure séparée de gouvernance; cette interface ne désactive pas un administrateur.</p>}
           </section>
 
           {user.role === 'admin' && mfa && (

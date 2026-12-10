@@ -1,5 +1,5 @@
 function safePseudonym(row) {
-  return row.pseudonym?.trim() || `Membre-${row.id.slice(0, 6)}`;
+  return row.pseudonym?.trim() || 'Membre sans pseudo';
 }
 
 /**

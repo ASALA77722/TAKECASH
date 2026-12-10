@@ -50,6 +50,8 @@ type Overview = {
   eligibleParticipantCount: number;
   finalizationReview: { decision: string; reason: string; reviewedAt: string; reviewer: string } | null;
   canApproveFinalization: boolean;
+  canCurrentReviewerApproveFinalization: boolean;
+  finalizationReviewerConflict: boolean;
   currentFunding: { requiredCents: number; verifiedCents: number; availableCents: number; reservedCents: number } | null;
 };
 type AdEvent = {
@@ -81,8 +83,9 @@ type FinancialProvider = {
 type FinancialCycle = {
   contestId: string; cycleNumber: number; phase: string; targetVideoAds: number; validatedVideos: number;
   requiredCents: number; collectedCents: number; allocatedCents: number; availableCents: number;
-  reconciliationCount: number; promisedCents: number; fundedCents: number; paidCents: number;
-  waitingCents: number; canFundRewards: boolean;
+  reservedCents: number; pendingReversalCents: number; reservationShortfallCents: number;
+  allocatedShortfallCents: number; reconciliationCount: number; promisedCents: number;
+  fundedCents: number; paidCents: number; waitingCents: number; canFundRewards: boolean;
 };
 type FinancialRevenueTotal = {
   currencyCode: string; estimatedMinorUnits: number; confirmedMinorUnits: number; collectedMinorUnits: number;
@@ -93,7 +96,8 @@ type FinancialProviderCycle = {
 };
 type FinancialReconciliation = {
   id: string; contestId: string; cycleNumber: number; providerId: string; provider: string;
-  amountCents: number; currencyCode: string; externalReference: string; idempotencyKey: string;
+  amountCents: number; netAmountCents: number; reversedCents: number; pendingReversalCents: number;
+  currencyCode: string; externalReference: string; idempotencyKey: string;
   submittedByUserId: string; submittedBy: string; submittedAt: string; evidenceId: string;
   evidenceRevision: number; evidenceReference: string; evidenceSha256: string;
   evidenceSubmittedByUserId: string; evidenceSubmittedBy: string; evidenceSubmittedAt: string;
@@ -101,7 +105,8 @@ type FinancialReconciliation = {
   reviewerUserId: string | null; reviewer: string | null; reviewedAt: string | null;
 };
 type FundingPoolReconciliation = {
-  id: string; providerId: string; provider: string; amountCents: number; currencyCode: string;
+  id: string; providerId: string; provider: string; amountCents: number; netAmountCents: number;
+  reversedCents: number; pendingReversalCents: number; currencyCode: string;
   externalReference: string; idempotencyKey: string; submittedByUserId: string; submittedBy: string;
   submittedAt: string; evidenceId: string; evidenceRevision: number; evidenceReference: string;
   evidenceSha256: string; evidenceSubmittedByUserId: string; evidenceSubmittedBy: string;
@@ -110,18 +115,45 @@ type FundingPoolReconciliation = {
   reviewerUserId: string | null; reviewer: string | null; reviewedAt: string | null;
   reservedCents: number; availableCents: number;
 };
+type FinancialReceiptReversal = {
+  id: string; sourceKind: 'cycle' | 'funding_pool'; reconciliationId: string;
+  contestId: string | null; cycleNumber: number | null; sourceReference: string;
+  sourceAmountCents: number; providerId: string; provider: string;
+  reversalType: 'refund' | 'chargeback' | 'provider_reversal' | 'cancelled' | 'invalidated';
+  amountCents: number; externalReference: string; idempotencyKey: string; reason: string;
+  submittedByUserId: string; submittedBy: string; submittedAt: string;
+  sourceSubmittedByUserId: string;
+  decision: 'approved' | 'rejected' | null; reviewReason: string | null;
+  reviewerUserId: string | null; reviewer: string | null; reviewedAt: string | null;
+};
 type FinancialOperation = {
   id: string; kind: string; operation: string; stage: string; state: string;
   cycleNumber: number | null; provider: string; amountMinorUnits: number | null; currencyCode: string | null;
   reference: string; reason: string | null; occurredAt: string;
 };
 type FinancialAlert = { code: string; cycleNumber?: number; reconciliationId?: string; message: string };
+type PrivacyImpact = {
+  activeRankingCycles: number; totalDisputes: number; unresolvedDisputes: number;
+  payoutCount: number; unsettledPayoutCount: number; unsettledPayoutCents: number;
+  previouslyPaidPayoutCents: number; retainedRevenueEntryCount: number;
+  retainedPayoutHistoryCount: number; retainedAuditRecordCount: number; rankingSnapshotRows: number;
+};
+type PrivacyDeletionRequest = {
+  id: string; userId: string; pseudonym: string | null; accountState: string;
+  status: 'pending' | 'in_review' | 'approved' | 'rejected' | 'completed' | 'withdrawn';
+  submittedAt: string; updatedAt: string; impact: PrivacyImpact;
+  events: Array<{ action: string; reason: string; createdAt: string }>;
+};
 type FinancialOverview = {
   paymentEnabled: false; providers: FinancialProvider[]; cycles: FinancialCycle[];
   fundingPool: {
-    requiredCents: number; collectedCents: number; reservedCents: number; availableCents: number;
-    reconciliationCount: number; canStartCycle: boolean; reconciliations: FundingPoolReconciliation[];
+    requiredCents: number; grossCollectedCents: number; reversedCents: number; collectedCents: number;
+    reservedCents: number; pendingReversalCents: number; availableCents: number;
+    reservationShortfallCents: number; pendingReservationExposureCents: number;
+    reconciliationCount: number; canStartCycle: boolean;
+    reconciliations: FundingPoolReconciliation[]; reversals: FinancialReceiptReversal[];
   };
+  receiptReversals: FinancialReceiptReversal[];
   revenueTotals: FinancialRevenueTotal[]; providerCycle: FinancialProviderCycle[];
   reconciliations: FinancialReconciliation[];
   evidenceHistory: Array<{
@@ -150,6 +182,10 @@ type FundingPoolForm = {
 };
 type EvidenceRevisionForm = {
   evidenceReference: string; evidenceSha256: string; reason: string; idempotencyKey: string;
+};
+type ReceiptReversalForm = {
+  reversalType: FinancialReceiptReversal['reversalType']; amountCents: string;
+  externalReference: string; idempotencyKey: string; reason: string;
 };
 
 const numberFormat = new Intl.NumberFormat('fr-FR');
@@ -183,6 +219,9 @@ export function SecureAdminPage() {
   const [events, setEvents] = useState<AdEvent[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [securityEvents, setSecurityEvents] = useState<SecurityEvent[]>([]);
+  const [privacyRequests, setPrivacyRequests] = useState<PrivacyDeletionRequest[]>([]);
+  const [privacyReviewReasons, setPrivacyReviewReasons] = useState<Record<string, string>>({});
+  const [privacyAcknowledgements, setPrivacyAcknowledgements] = useState<Record<string, boolean>>({});
   const [mfaStatus, setMfaStatus] = useState<MfaStatus | null>(null);
   const [mfaFlow, setMfaFlow] = useState<'none' | 'verify' | 'enroll'>('none');
   const [mfaEnrollment, setMfaEnrollment] = useState<MfaEnrollment | null>(null);
@@ -208,6 +247,8 @@ export function SecureAdminPage() {
   const [evidenceForms, setEvidenceForms] = useState<Record<string, EvidenceRevisionForm>>({});
   const [poolReviewReasons, setPoolReviewReasons] = useState<Record<string, string>>({});
   const [poolEvidenceForms, setPoolEvidenceForms] = useState<Record<string, EvidenceRevisionForm>>({});
+  const [reversalForms, setReversalForms] = useState<Record<string, ReceiptReversalForm>>({});
+  const [reversalReviewReasons, setReversalReviewReasons] = useState<Record<string, string>>({});
   const [fundingReasons, setFundingReasons] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -234,13 +275,14 @@ export function SecureAdminPage() {
   }
 
   const refresh = useCallback(async () => {
-    const [nextOverview, nextUsers, nextFinancial, nextEvents, nextAudit, nextSecurityEvents, nextMfaStatus] = await Promise.all([
+    const [nextOverview, nextUsers, nextFinancial, nextEvents, nextAudit, nextSecurityEvents, nextPrivacyRequests, nextMfaStatus] = await Promise.all([
       apiRequest<Overview>('/admin/overview'),
       apiRequest<AdminUsersResponse>('/admin/users?limit=100'),
       apiRequest<FinancialOverview>('/admin/financial/overview'),
       apiRequest<{ events: AdEvent[] }>('/admin/events?limit=100'),
       apiRequest<{ entries: AuditEntry[] }>('/admin/audit?limit=50'),
       apiRequest<{ events: SecurityEvent[] }>('/admin/security/events?limit=100'),
+      apiRequest<{ requests: PrivacyDeletionRequest[] }>('/admin/privacy/deletion-requests?limit=100'),
       apiRequest<MfaStatus>('/auth/mfa/status'),
     ]);
     setOverview(nextOverview);
@@ -249,6 +291,7 @@ export function SecureAdminPage() {
     setEvents(nextEvents.events);
     setAudit(nextAudit.entries);
     setSecurityEvents(nextSecurityEvents.events);
+    setPrivacyRequests(nextPrivacyRequests.requests);
     setMfaStatus(nextMfaStatus);
   }, []);
 
@@ -449,6 +492,9 @@ export function SecureAdminPage() {
       setEvents([]);
       setAudit([]);
       setSecurityEvents([]);
+      setPrivacyRequests([]);
+      setPrivacyReviewReasons({});
+      setPrivacyAcknowledgements({});
       setMfaStatus(null);
       setMfaFlow('none');
       setMfaEnrollment(null);
@@ -499,7 +545,7 @@ export function SecureAdminPage() {
   }
 
   async function approveFinalization() {
-    if (!overview?.current || finalizationReason.trim().length < 8 || !overview.canApproveFinalization) return;
+    if (!overview?.current || finalizationReason.trim().length < 8 || !overview.canCurrentReviewerApproveFinalization) return;
     setBusy(true);
     setError('');
     setNotice('');
@@ -558,6 +604,40 @@ export function SecureAdminPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function reviewPrivacyRequest(request: PrivacyDeletionRequest, decision: 'in_review' | 'approved' | 'rejected') {
+    const reason = privacyReviewReasons[request.id]?.trim() ?? '';
+    if (reason.length < 12) { setError('La justification de revue doit comporter au moins 12 caractères.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await apiRequest('/admin/privacy/deletion-requests/review', {
+        method: 'POST', body: JSON.stringify({ deletionRequestId: request.id, decision, reason }),
+      });
+      setPrivacyReviewReasons((current) => ({ ...current, [request.id]: '' }));
+      setNotice(decision === 'approved'
+        ? 'Demande approuvée. La clôture exige une action séparée et la confirmation des enregistrements conservés.'
+        : decision === 'rejected' ? 'Demande refusée avec justification.' : 'Revue commencée avec justification.');
+      await refresh();
+    } catch (reviewError) { setActionError(reviewError, 'Revue de la demande de confidentialité impossible.'); }
+    finally { setBusy(false); }
+  }
+
+  async function completePrivacyRequest(request: PrivacyDeletionRequest) {
+    const reason = privacyReviewReasons[request.id]?.trim() ?? '';
+    if (reason.length < 12) { setError('La justification de clôture doit comporter au moins 12 caractères.'); return; }
+    if (!privacyAcknowledgements[request.id]) { setError('Confirme d’abord la lecture des enregistrements qui seront conservés.'); return; }
+    const confirmed = window.confirm(`Clôturer le compte ${request.userId} ? Cette action révoque ses accès et masque son identité publique, sans effacer les éléments financiers, de classement, de contestation ou d’audit listés.`);
+    if (!confirmed) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await apiRequest('/admin/privacy/deletion-requests/complete', {
+        method: 'POST', body: JSON.stringify({ deletionRequestId: request.id, acknowledgeRetainedRecords: true, reason }),
+      });
+      setNotice('Compte clôturé; accès révoqués et enregistrements requis conservés.');
+      await refresh();
+    } catch (completionError) { setActionError(completionError, 'Clôture du compte impossible.'); }
+    finally { setBusy(false); }
   }
 
   async function submitReconciliation(event: FormEvent<HTMLFormElement>) {
@@ -720,6 +800,110 @@ export function SecureAdminPage() {
     }
   }
 
+  async function submitReceiptReversal(sourceKind: 'cycle' | 'funding_pool', reconciliationId: string) {
+    const formKey = `${sourceKind}:${reconciliationId}`;
+    const current = reversalForms[formKey] ?? {
+      reversalType: 'refund' as const, amountCents: '', externalReference: '',
+      idempotencyKey: newIdempotencyKey(), reason: '',
+    };
+    const amountCents = Number(current.amountCents);
+    if (!Number.isSafeInteger(amountCents) || amountCents <= 0
+      || current.externalReference.trim().length < 1 || current.reason.trim().length < 8) {
+      setError('Renseigne un montant positif, une référence unique et une justification d’au moins 8 caractères.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const result = await apiRequest<{ id: string; created: boolean; state: string }>(
+        '/admin/financial/reversals',
+        { method: 'POST', body: JSON.stringify({
+          sourceKind, reconciliationId, ...current, amountCents,
+          externalReference: current.externalReference.trim(), reason: current.reason.trim(),
+        }) },
+      );
+      await refresh();
+      setReversalForms((previous) => ({
+        ...previous,
+        [formKey]: {
+          reversalType: 'refund', amountCents: '', externalReference: '',
+          idempotencyKey: newIdempotencyKey(), reason: '',
+        },
+      }));
+      setNotice(result.created
+        ? `Contrepassation enregistrée en attente d’une revue indépendante (${result.state}); le montant est temporairement exclu du disponible. Aucun paiement ni mouvement bancaire n’a été exécuté.`
+        : `Demande déjà enregistrée (${result.state}); aucun doublon créé.`);
+    } catch (actionError) {
+      setActionError(actionError, 'Contrepassation impossible.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reviewReceiptReversal(item: FinancialReceiptReversal, decision: 'approved' | 'rejected') {
+    const reason = reversalReviewReasons[item.id]?.trim() ?? '';
+    if (reason.length < 8 || item.decision
+      || item.submittedByUserId === user?.id || item.sourceSubmittedByUserId === user?.id) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const result = await apiRequest<{
+        decision: string; manualInterventionRequired: boolean; warning: string | null;
+      }>('/admin/financial/reversals/review', {
+        method: 'POST', body: JSON.stringify({ reversalId: item.id, decision, reason }),
+      });
+      await refresh();
+      setNotice(result.warning ?? (decision === 'approved'
+        ? 'Contrepassation approuvée et inscrite au registre; aucune récompense déjà allouée ou versée n’a été reprise automatiquement.'
+        : 'Contrepassation rejetée et décision auditée; le blocage temporaire des fonds est levé.'));
+    } catch (actionError) {
+      setActionError(actionError, 'Décision sur la contrepassation impossible.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function renderReceiptReversalForm(
+    sourceKind: 'cycle' | 'funding_pool', reconciliationId: string,
+    grossAmountCents: number, reversedCents: number, pendingReversalCents: number,
+  ) {
+    const formKey = `${sourceKind}:${reconciliationId}`;
+    const form = reversalForms[formKey] ?? {
+      reversalType: 'refund' as const, amountCents: '', externalReference: '',
+      idempotencyKey: newIdempotencyKey(), reason: '',
+    };
+    const remainingCents = Math.max(0, grossAmountCents - reversedCents - pendingReversalCents);
+    return <div className="secure-admin-finance__reversal-form">
+      <p>Contrepassé approuvé : {euro(reversedCents)} · demandes en revue : {euro(pendingReversalCents)} · maximum encore déclarable : {euro(remainingCents)}.</p>
+      {remainingCents > 0 ? <>
+        <select aria-label={`Type de contrepassation ${reconciliationId}`} value={form.reversalType} onChange={(event) => setReversalForms((previous) => ({
+          ...previous, [formKey]: { ...form, reversalType: event.target.value as ReceiptReversalForm['reversalType'] },
+        }))}>
+          <option value="refund">Remboursement</option><option value="chargeback">Rétrofacturation</option>
+          <option value="provider_reversal">Reprise fournisseur</option><option value="cancelled">Annulation</option>
+          <option value="invalidated">Invalidation</option>
+        </select>
+        <input aria-label={`Montant de contrepassation ${reconciliationId}`} type="number" min="1" max={remainingCents} step="1" inputMode="numeric" placeholder="Montant en centimes EUR" value={form.amountCents} onChange={(event) => setReversalForms((previous) => ({
+          ...previous, [formKey]: { ...form, amountCents: event.target.value },
+        }))}/>
+        <input aria-label={`Référence de contrepassation ${reconciliationId}`} placeholder="Référence externe unique" maxLength={200} value={form.externalReference} onChange={(event) => setReversalForms((previous) => ({
+          ...previous, [formKey]: { ...form, externalReference: event.target.value },
+        }))}/>
+        <textarea aria-label={`Justification de contrepassation ${reconciliationId}`} placeholder="Justification obligatoire (8 à 500 caractères)" minLength={8} maxLength={500} value={form.reason} onChange={(event) => setReversalForms((previous) => ({
+          ...previous, [formKey]: { ...form, reason: event.target.value },
+        }))}/>
+        <button type="button" disabled={busy || Number(form.amountCents) <= 0
+          || Number(form.amountCents) > remainingCents || form.externalReference.trim().length < 1
+          || form.reason.trim().length < 8} onClick={() => submitReceiptReversal(sourceKind, reconciliationId)}>
+          <FileText size={13}/> Déclarer · revue indépendante obligatoire
+        </button>
+      </> : <p className="secure-admin-empty">Aucun montant ne peut être déclaré avant la revue des contrepassations en attente.</p>}
+      <small>Cette déclaration ne déclenche ni remboursement, ni mouvement bancaire, ni reprise automatique de récompense.</small>
+    </div>;
+  }
+
   async function fundRewards(cycle: FinancialCycle) {
     const reason = fundingReasons[cycle.contestId]?.trim() ?? '';
     if (reason.length < 8 || !cycle.canFundRewards) return;
@@ -834,6 +1018,28 @@ export function SecureAdminPage() {
               {adminUsers?.hasMore && <div className="secure-admin-users__more"><span>Affichage de {numberFormat.format(adminUsers.users.length)} sur {numberFormat.format(adminUsers.total)} comptes.</span><button type="button" className="lb-admin-button" onClick={loadMoreUsers} disabled={busy}>Charger les comptes plus anciens</button></div>}
             </section>
 
+            <section className="secure-admin-card secure-admin-privacy">
+              <div className="lb-admin-card__heading"><div><div className="lb-eyebrow"><ShieldCheck size={13}/> DROITS DES PERSONNES · REVUE ENREGISTRÉE</div><h2>Demandes de clôture de compte</h2><p>Chaque décision nécessite une justification. L’administrateur qui exécute la clôture doit être différent de celui qui l’a approuvée; l’exécution est bloquée si les éléments conservés n’ont pas été confirmés. Les durées de conservation restent à valider par le responsable compétent.</p></div></div>
+              {!privacyRequests.length ? <p className="secure-admin-empty">Aucune demande de clôture en attente ou récente.</p> : <div className="secure-admin-privacy__list">{privacyRequests.map((request) => <article className="secure-admin-privacy__item" key={request.id}>
+                <div className="secure-admin-privacy__heading"><div><span className="lb-eyebrow">{request.status === 'pending' ? 'À EXAMINER' : request.status === 'in_review' ? 'REVUE EN COURS' : request.status === 'approved' ? 'APPROUVÉE · ACTION SÉPARÉE' : request.status === 'completed' ? 'CLÔTURE EFFECTUÉE' : request.status === 'rejected' ? 'REFUSÉE' : 'RETIRÉE'}</span><h3>{request.pseudonym || 'Compte fermé'} <small>· {request.userId}</small></h3><p>Soumise {date(request.submittedAt)} · modifiée {date(request.updatedAt)}</p></div><span className={`secure-admin-privacy__status is-${request.status}`}>{request.status.replace('_', ' ')}</span></div>
+                <dl className="secure-admin-privacy__impact">
+                  <div><dt>Cycles actifs</dt><dd>{request.impact.activeRankingCycles}</dd></div><div><dt>Contestation(s)</dt><dd>{request.impact.unresolvedDisputes} ouvertes · {request.impact.totalDisputes} au total</dd></div><div><dt>Récompenses dues</dt><dd>{request.impact.unsettledPayoutCount} · {euro(request.impact.unsettledPayoutCents)}</dd></div><div><dt>Déjà payées</dt><dd>{euro(request.impact.previouslyPaidPayoutCents)}</dd></div><div><dt>Écritures revenu</dt><dd>{request.impact.retainedRevenueEntryCount}</dd></div><div><dt>Historique récompenses</dt><dd>{request.impact.retainedPayoutHistoryCount}</dd></div><div><dt>Entrées d’audit</dt><dd>{request.impact.retainedAuditRecordCount}</dd></div><div><dt>Lignes de classement archivées</dt><dd>{request.impact.rankingSnapshotRows}</dd></div>
+                </dl>
+                {request.events.slice(-4).map((event, index) => <p className="secure-admin-privacy__event" key={`${event.action}-${index}`}>{date(event.createdAt)} · {event.action} · {event.reason}</p>)}
+                {(request.status === 'pending' || request.status === 'in_review' || request.status === 'approved') && <>
+                  <label className="secure-admin-privacy__reason">Justification (12 caractères minimum)<textarea rows={2} maxLength={1000} value={privacyReviewReasons[request.id] ?? ''} onChange={(event) => setPrivacyReviewReasons((current) => ({ ...current, [request.id]: event.target.value }))} placeholder="Expliquer l’examen, la décision ou la vérification des obligations de conservation." /></label>
+                  <div className="secure-admin-privacy__actions">
+                    {request.status === 'pending' && <button type="button" className="lb-admin-button" onClick={() => void reviewPrivacyRequest(request, 'in_review')} disabled={busy}>Commencer la revue</button>}
+                    {(request.status === 'pending' || request.status === 'in_review') && <><button type="button" className="lb-admin-button lb-admin-button--primary" onClick={() => void reviewPrivacyRequest(request, 'approved')} disabled={busy}>Approuver la clôture</button><button type="button" className="lb-admin-button" onClick={() => void reviewPrivacyRequest(request, 'rejected')} disabled={busy}>Refuser</button></>}
+                    {request.status === 'approved' && <>
+                      <label className="secure-admin-privacy__acknowledgement"><input type="checkbox" checked={privacyAcknowledgements[request.id] ?? false} onChange={(event) => setPrivacyAcknowledgements((current) => ({ ...current, [request.id]: event.target.checked }))} /><span>J’ai vérifié les effets ci-dessus et confirme que ces écritures restent conservées. Les durées applicables ont été examinées séparément.</span></label>
+                      <button type="button" className="lb-admin-button lb-admin-button--danger" onClick={() => void completePrivacyRequest(request)} disabled={busy || !privacyAcknowledgements[request.id]}>Confirmer et clôturer le compte</button>
+                    </>}
+                  </div>
+                </>}
+              </article>)}</div>}
+            </section>
+
             <section className="secure-admin-card secure-admin-finance">
               <div className="lb-admin-card__heading"><div><div className="lb-eyebrow"><WalletCards size={13}/> REGISTRE FINANCIER CONTRÔLÉ</div><h2>Revenus, encaissements et récompenses</h2><p>Estimé ≠ confirmé ≠ encaissé. Seuls les encaissements rapprochés avec preuve référencée et approuvés indépendamment alimentent le solde disponible.</p></div></div>
               <div className="secure-admin-kpis">
@@ -855,6 +1061,20 @@ export function SecureAdminPage() {
               {financial.alerts.length > 0 && <section className="secure-admin-card secure-admin-finance-alerts" aria-label="Alertes financières">
                 <div className="lb-admin-card__heading"><div><div className="lb-eyebrow"><CircleAlert size={13}/> ALERTES À EXAMINER</div><h2>{numberFormat.format(financial.alerts.length)} alerte(s) de rapprochement</h2></div></div>
                 <div className="secure-admin-list">{financial.alerts.map((alert, index) => <p className="secure-admin-event__review" role="alert" key={`${alert.code}-${alert.reconciliationId ?? alert.cycleNumber ?? index}`}><CircleAlert size={13}/><span>{alert.cycleNumber ? `Cycle #${alert.cycleNumber} · ` : ''}{alert.message}</span></p>)}</div>
+              </section>}
+
+              {financial.receiptReversals.length > 0 && <section className="secure-admin-card secure-admin-finance">
+                <div className="lb-admin-card__heading"><div><div className="lb-eyebrow"><CircleAlert size={13}/> CONTREPASSATIONS · REVUE ADMIN</div><h2>Demandes de remboursement, rétrofacturation et reprise</h2><p>Chaque écriture est append-only. Les demandes en attente immobilisent le montant; une décision indépendante l’approuve ou le libère. Les récompenses déjà affectées ne sont jamais reprises automatiquement.</p></div></div>
+                <div className="secure-admin-list">{financial.receiptReversals.map((item) => {
+                  const selfReview = item.submittedByUserId === user.id || item.sourceSubmittedByUserId === user.id;
+                  const sourceLabel = item.sourceKind === 'cycle' ? `cycle #${item.cycleNumber}` : 'pool global';
+                  return <article className="secure-admin-event secure-admin-finance__reconciliation" key={item.id}>
+                    <div className="secure-admin-dispute__top"><strong>{item.provider} · {sourceLabel} · {item.reversalType} · {euro(item.amountCents)}</strong><span>{item.decision ?? 'En attente de revue'}</span></div>
+                    <p>Encaissement source <code>{item.sourceReference}</code> ({euro(item.sourceAmountCents)}) · référence de reprise <code>{item.externalReference}</code> · déclaré par {item.submittedBy} le {date(item.submittedAt)}.</p>
+                    <p>Justification : {item.reason}{item.reviewReason ? ` · Décision de ${item.reviewer} le ${date(item.reviewedAt)} : ${item.reviewReason}` : ''}</p>
+                    {!item.decision && <div className="secure-admin-finance__review"><input value={reversalReviewReasons[item.id] ?? ''} onChange={(event) => setReversalReviewReasons((old) => ({ ...old, [item.id]: event.target.value }))} placeholder="Motif de revue obligatoire (8 à 240 caractères)" maxLength={240} aria-label={`Motif de revue de la contrepassation ${item.externalReference}`}/><button type="button" disabled={busy || selfReview || (reversalReviewReasons[item.id] ?? '').trim().length < 8} onClick={() => reviewReceiptReversal(item, 'approved')}><CheckCircle2 size={13}/> Approuver</button><button type="button" disabled={busy || selfReview || (reversalReviewReasons[item.id] ?? '').trim().length < 8} onClick={() => reviewReceiptReversal(item, 'rejected')}>Rejeter</button>{selfReview && <small>Le déclarant de l’encaissement source ou de la reprise ne peut pas la valider.</small>}</div>}
+                  </article>;
+                })}</div>
               </section>}
 
               <section className="secure-admin-card secure-admin-finance">
@@ -888,7 +1108,8 @@ export function SecureAdminPage() {
                     <div className="secure-admin-dispute__top"><strong>{item.provider} · pool global · {euro(item.amountCents)}</strong><span>{item.decision ?? 'En attente de revue'}</span></div>
                     <p>Référence : <code>{item.externalReference}</code> · soumis par {item.submittedBy} le {date(item.submittedAt)} · dernière preuve r{item.evidenceRevision}, fournie par {item.evidenceSubmittedBy} le {date(item.evidenceSubmittedAt)}.</p>
                     <p>Justificatif : <code>{item.evidenceReference}</code> · SHA-256 <code>{item.evidenceSha256.slice(0, 16)}…</code> · {item.evidenceRevisionReason}</p>
-                    <p>Réservé à des cycles : {euro(item.reservedCents)} · encore disponible : {euro(item.availableCents)}{item.reviewReason ? ` · décision de ${item.reviewer} le ${date(item.reviewedAt)} : ${item.reviewReason}` : ''}</p>
+                    <p>Réservé à des cycles : {euro(item.reservedCents)} · encore disponible : {euro(item.availableCents)} · contrepassé approuvé : {euro(item.reversedCents)} · en revue : {euro(item.pendingReversalCents)}{item.reviewReason ? ` · décision de ${item.reviewer} le ${date(item.reviewedAt)} : ${item.reviewReason}` : ''}</p>
+                    {item.decision === 'approved' && renderReceiptReversalForm('funding_pool', item.id, item.amountCents, item.reversedCents, item.pendingReversalCents)}
                     {!item.decision && <div className="secure-admin-finance__review"><input value={poolReviewReasons[item.id] ?? ''} onChange={(event) => setPoolReviewReasons((old) => ({ ...old, [item.id]: event.target.value }))} placeholder="Motif obligatoire (8 à 240 caractères)" maxLength={240} aria-label={`Motif de revue du pool ${item.externalReference}`}/><button type="button" disabled={busy || selfReview || (poolReviewReasons[item.id] ?? '').trim().length < 8} onClick={() => reviewFundingPool(item, 'approved')}><CheckCircle2 size={13}/> Approuver preuve</button><button type="button" disabled={busy || selfReview || (poolReviewReasons[item.id] ?? '').trim().length < 8} onClick={() => reviewFundingPool(item, 'rejected')}>Rejeter</button>{selfReview && <small>La revue doit être faite par un autre administrateur.</small>}</div>}
                     {item.decision !== 'approved' && <div className="secure-admin-finance__evidence"><strong>Ajouter une version de preuve</strong><input value={evidenceForm.evidenceReference} onChange={(event) => { const current = poolEvidenceForms[item.id] ?? { ...evidenceForm, idempotencyKey: newIdempotencyKey() }; setPoolEvidenceForms((old) => ({ ...old, [item.id]: { ...current, evidenceReference: event.target.value } })); }} placeholder="Nouvelle référence d’archive" maxLength={500}/><input value={evidenceForm.evidenceSha256} onChange={(event) => { const current = poolEvidenceForms[item.id] ?? { ...evidenceForm, idempotencyKey: newIdempotencyKey() }; setPoolEvidenceForms((old) => ({ ...old, [item.id]: { ...current, evidenceSha256: event.target.value } })); }} placeholder="SHA-256 du nouveau fichier" minLength={64} maxLength={64} pattern="[a-fA-F0-9]{64}"/><input value={evidenceForm.reason} onChange={(event) => { const current = poolEvidenceForms[item.id] ?? { ...evidenceForm, idempotencyKey: newIdempotencyKey() }; setPoolEvidenceForms((old) => ({ ...old, [item.id]: { ...current, reason: event.target.value } })); }} placeholder="Motif de révision (8 caractères minimum)" minLength={8} maxLength={240}/><button type="button" disabled={busy || evidenceForm.reason.trim().length < 8} onClick={() => submitFundingPoolEvidenceRevision(item)}><FileText size={13}/> Ajouter une révision</button></div>}
                   </article>;
@@ -925,6 +1146,7 @@ export function SecureAdminPage() {
                     <div className="secure-admin-dispute__top"><strong>{item.provider} · cycle #{item.cycleNumber} · {euro(item.amountCents)}</strong><span>{item.decision ?? 'En attente de revue'}</span></div>
                     <p>Référence : <code>{item.externalReference}</code> · soumis par {item.submittedBy} le {date(item.submittedAt)} · dernière preuve r{item.evidenceRevision}, fournie par {item.evidenceSubmittedBy} le {date(item.evidenceSubmittedAt)}.</p>
                     <p>Justificatif : <code>{item.evidenceReference}</code> · SHA-256 <code>{item.evidenceSha256.slice(0, 16)}…</code> · {item.evidenceRevisionReason}</p>
+                    {item.decision === 'approved' && <><p>Montant net reconnu : {euro(item.netAmountCents)} · contrepassé approuvé : {euro(item.reversedCents)} · demandes en revue : {euro(item.pendingReversalCents)}.</p>{renderReceiptReversalForm('cycle', item.id, item.amountCents, item.reversedCents, item.pendingReversalCents)}</>}
                     {item.reviewReason && <p>Décision de {item.reviewer} le {date(item.reviewedAt)} : {item.reviewReason}</p>}
                     {!item.decision && <div className="secure-admin-finance__review"><input value={reviewReasons[item.id] ?? ''} onChange={(event) => setReviewReasons((old) => ({ ...old, [item.id]: event.target.value }))} placeholder="Motif obligatoire (8 à 240 caractères)" maxLength={240} aria-label={`Motif de revue ${item.externalReference}`}/><button type="button" disabled={busy || selfReview || (reviewReasons[item.id] ?? '').trim().length < 8} onClick={() => reviewReconciliation(item, 'approved')}><CheckCircle2 size={13}/> Valider preuve</button><button type="button" disabled={busy || selfReview || (reviewReasons[item.id] ?? '').trim().length < 8} onClick={() => reviewReconciliation(item, 'rejected')}>Rejeter</button>{selfReview && <small>La revue doit être faite par un autre administrateur.</small>}</div>}
                     {item.decision !== 'approved' && <div className="secure-admin-finance__evidence"><strong>Ajouter une version du justificatif</strong><input value={evidenceForm.evidenceReference} onChange={(event) => { const current = evidenceForms[item.id] ?? { ...evidenceForm, idempotencyKey: newIdempotencyKey() }; setEvidenceForms((old) => ({ ...old, [item.id]: { ...current, evidenceReference: event.target.value } })); }} placeholder="Nouvelle référence d’archive" maxLength={500}/><input value={evidenceForm.evidenceSha256} onChange={(event) => { const current = evidenceForms[item.id] ?? { ...evidenceForm, idempotencyKey: newIdempotencyKey() }; setEvidenceForms((old) => ({ ...old, [item.id]: { ...current, evidenceSha256: event.target.value } })); }} placeholder="SHA-256 du nouveau fichier" minLength={64} maxLength={64} pattern="[a-fA-F0-9]{64}"/><input value={evidenceForm.reason} onChange={(event) => { const current = evidenceForms[item.id] ?? { ...evidenceForm, idempotencyKey: newIdempotencyKey() }; setEvidenceForms((old) => ({ ...old, [item.id]: { ...current, reason: event.target.value } })); }} placeholder="Motif de révision (8 caractères minimum)" minLength={8} maxLength={240}/><button type="button" disabled={busy || evidenceForm.reason.trim().length < 8} onClick={() => submitEvidenceRevision(item)}><FileText size={13}/> Ajouter une révision</button></div>}
@@ -959,8 +1181,10 @@ export function SecureAdminPage() {
               <div className="lb-admin-card__heading"><div><div className="lb-eyebrow"><Clock3 size={13}/> REVUE HUMAINE EXPLICITE</div><h2>Approbation finale du cycle #{String(overview.current.cycleNumber).padStart(4, '0')}</h2><p>La fin des 24 heures ne clôt pas le classement automatiquement. Un administrateur doit examiner le snapshot et fournir un motif.</p></div></div>
               <div className="secure-admin-finalization__facts"><span>Fin de fenêtre : <b>{date(overview.current.reviewEndsAt)}</b></span><span>Contestations ouvertes : <b>{numberFormat.format(overview.unresolvedDisputeCount)}</b></span><span>Participants admissibles : <b>{numberFormat.format(overview.eligibleParticipantCount)} / 100 minimum</b></span><span>Dernière décision : <b>{overview.finalizationReview?.decision ?? 'Aucune'}</b></span></div>
               {overview.finalizationReview && <p className="secure-admin-finalization__review">Revue du {date(overview.finalizationReview.reviewedAt)} · {overview.finalizationReview.reviewer} · « {overview.finalizationReview.reason} »</p>}
-              {overview.canApproveFinalization ? <div className="secure-admin-finalization__form"><label><span>Motif d’approbation obligatoire (8 à 240 caractères)</span><input value={finalizationReason} onChange={(event) => setFinalizationReason(event.target.value)} minLength={8} maxLength={240} placeholder="Décrivez les contrôles humains effectués." /></label><button type="button" className="lb-admin-button lb-admin-button--primary" onClick={approveFinalization} disabled={busy || finalizationReason.trim().length < 8}><CheckCircle2 size={14}/> Approuver le snapshot final</button></div>
-                : <p className="secure-admin-empty">Approbation indisponible : attendre la fin des 24 h, résoudre les contestations, réunir 100 participants et vérifier le snapshot provisoire.</p>}
+              {overview.canCurrentReviewerApproveFinalization ? <div className="secure-admin-finalization__form"><label><span>Motif d’approbation obligatoire (8 à 240 caractères)</span><input value={finalizationReason} onChange={(event) => setFinalizationReason(event.target.value)} minLength={8} maxLength={240} placeholder="Décrivez les contrôles humains effectués." /></label><button type="button" className="lb-admin-button lb-admin-button--primary" onClick={approveFinalization} disabled={busy || finalizationReason.trim().length < 8}><CheckCircle2 size={14}/> Approuver le snapshot final</button></div>
+                : <p className="secure-admin-empty">{overview.finalizationReviewerConflict
+                  ? 'Tu as traité une contestation de ce cycle. Un autre administrateur actif doit approuver le snapshot.'
+                  : 'Approbation indisponible : attendre la fin des 24 h, résoudre les contestations, réunir 100 participants et vérifier le snapshot provisoire.'}</p>}
             </section>}
 
             <section className="secure-admin-card">

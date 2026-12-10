@@ -78,7 +78,9 @@ export function AccountPage() {
       setRegistrationChallenge(result);
     } catch (challengeError) {
       setRegistrationChallenge(null);
-      setError(messageFor(challengeError, 'Les inscriptions ne sont pas disponibles pour le moment.'));
+      const registrationUnavailable = challengeError instanceof ApiError
+        && ['registration_disabled', 'email_delivery_unconfigured'].includes(challengeError.code ?? '');
+      setError(registrationUnavailable ? '' : messageFor(challengeError, 'Les inscriptions ne sont pas disponibles pour le moment.'));
     } finally {
       setChallengeLoading(false);
     }
@@ -312,7 +314,7 @@ export function AccountPage() {
               <div className="account-challenge" aria-live="polite">
                 {challengeLoading ? <><span className="account-spinner" aria-hidden="true" /> Préparation du formulaire sécurisé…</>
                   : registrationChallenge ? <><ShieldCheck size={15} /> Protection du formulaire activée · valide 10 min</>
-                    : <><CircleAlert size={15} /> Inscription indisponible · configuration e-mail requise
+                    : <><CircleAlert size={15} /> Inscription indisponible dans cet aperçu. Aucun compte ni e-mail ne sera créé.
                       <button type="button" className="text-button" onClick={() => void issueRegistrationChallenge()}>Réessayer</button></>}
               </div>
             )}
@@ -340,7 +342,7 @@ export function AccountPage() {
           <div className="account-card__foot"><ShieldCheck size={14} /><span>Les secrets et mots de passe ne sont jamais affichés dans les journaux.</span></div>
         </section>
       </div>
-      <footer className="account-footer"><span>TAKECASH · APERÇU PRÉ-LANCEMENT</span><span>Aucun fournisseur publicitaire ni paiement n’est connecté.</span><Link to="/app">Explorer l’aperçu <ArrowRight size={13} /></Link></footer>
+      <footer className="account-footer"><span>TAKECASH · APERÇU PRÉ-LANCEMENT</span><span>Aucun fournisseur publicitaire ni paiement n’est connecté.</span><Link to="/confidentialite">Confidentialité</Link><Link to="/app">Explorer l’aperçu <ArrowRight size={13} /></Link></footer>
     </main>
   );
 }

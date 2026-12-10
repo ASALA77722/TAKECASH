@@ -4,6 +4,8 @@
 
 ## 1. Conditions avant l’ouverture au public
 
+Les binds réseau local, preview Arena et production sont distincts; voir [`run-modes.md`](run-modes.md) pour leurs commandes et l’allowlist Host de Vite.
+
 - Choisir un hébergeur, une région et le type de volume **après comparaison des coûts** (`docs/hosting-comparison.md`). Confirmer la persistance réelle par un test de redémarrage dans un environnement isolé.
 - Pour SQLite : un processus/une réplique unique, fichier et WAL sur disque local persistant. Ne pas attacher le même fichier SQLite à plusieurs machines ou réplicas.
 - Le service doit lancer `node server/api.mjs` (ou `npm start`) à partir de l’image préparée par le `Dockerfile`; le build doit contenir `dist/index.html`, `server/` et les migrations contiguës de `database/sqlite/`.
@@ -34,7 +36,7 @@ TAKECASH_COOKIE_SECURE=true
 TAKECASH_TRUST_PROXY=true
 TAKECASH_PUBLIC_ORIGIN=https://<domaine-exact>
 TAKECASH_ALLOWED_ORIGINS=https://<domaine-exact>
-TAKECASH_RATE_LIMIT_SECRET=<au moins 32 octets aléatoires, stable>
+TAKECASH_RATE_LIMIT_SECRET=<au moins 32 octets aléatoires, identique sur toutes les instances et stable>
 TAKECASH_MFA_ENCRYPTION_KEY=<base64 ou hex de 32 octets aléatoires, stable>
 TAKECASH_BACKUP_ENCRYPTION_KEY=<base64 canonique de 32 octets aléatoires>
 TAKECASH_ENABLE_MEMBER_REGISTRATION=false
@@ -45,6 +47,10 @@ TAKECASH_AUTO_START_FIRST_CYCLE=false
 ```
 
 Le démarrage en `NODE_ENV=production` échoue volontairement si le proxy de confiance, l’origine HTTPS exacte, les secrets, les chemins absolus ou le build statique sont absents/invalides. `PORT` et `TAKECASH_API_PORT` sont reconnus. Les cookies de session portent `HttpOnly; Secure; SameSite=Strict`; les réponses du site appliquent CSP et HSTS quand le proxy annonce HTTPS.
+
+### Racine des fichiers statiques
+
+En production, `TAKECASH_STATIC_DIR` doit résoudre exactement vers le répertoire public `dist/` du projet; une autre racine ou un `dist/` qui est lui-même un lien symbolique est refusé. Le serveur ne sert jamais de dotfile : `/.env`, `/.env.example` et tout autre chemin dont un segment commence par `.` répondent `404`. Les extensions de clés, certificats, bases locales et configurations privées (`.pem`, `.key`, `.p12`, `.pfx`, `.sqlite`, `.db`, `.conf`, `.ini`, `.yaml`, `.yml`, `.toml`, entre autres) sont également refusées. Seuls les assets publics du build doivent être placés dans `dist/`; ne jamais y copier des secrets. Les contrôles de chemin et de `realpath` continuent de refuser les traversées et liens symboliques sortants. Pour que le quota de contestations partagé reste cohérent, toutes les instances pointant vers la même SQLite doivent aussi utiliser la même valeur stable de `TAKECASH_RATE_LIMIT_SECRET` et des horloges UTC synchronisées.
 
 Aucun adaptateur e-mail n’est branché dans `server/api.mjs`; une réponse ne doit donc jamais être interprétée comme une livraison. L’inscription reste bloquée, et les demandes publiques de vérification/récupération indiquent qu’aucun message n’a été envoyé. Avant l’activation, suivre [`email-security.md`](email-security.md), faire approuver le service/coût et ses traitements de données, injecter un adaptateur vérifié et tester en préproduction. La file d’envoi actuelle est bornée mais en mémoire; elle n’assure pas la reprise des tâches après un redémarrage.
 
@@ -82,7 +88,7 @@ Depuis un navigateur ou un client HTTP externe, sur le domaine HTTPS :
 | --- | --- |
 | `GET /api/health` | `200`, `{"status":"ok"}` |
 | `GET /app/classement` | `200`, l’application React chargée directement sur la route |
-| `GET /api/leaderboard/public` | `200`, classement vide ou contenu public persistant, jamais une simulation locale |
+| `GET /api/leaderboard/public` | `200`, contenu public persistant en production normale; un fixture synthétique n’est permis que dans le mode démo privée protégé décrit dans [`private-demo-deployment.md`](private-demo-deployment.md) |
 | `GET /api/admin/overview` sans cookie | `403` |
 | `POST /api/auth/register` même avec l’origine publique | `403`, `registration_disabled` |
 | Connexion initiale au compte admin | `202`, défi d’enrôlement MFA et cookie de pré-authentification sécurisé |
@@ -92,7 +98,7 @@ Depuis un navigateur ou un client HTTP externe, sur le domaine HTTPS :
 
 Pour valider la persistance en préproduction : créer seulement un compte de test, se connecter, redémarrer complètement le processus et vérifier que `/api/auth/me` retrouve la session/compte ainsi que l’aperçu admin. La base locale est ouverte avec WAL et `synchronous=FULL`; ce test de processus ne prouve pas que le disque distant est durable — c’est au propriétaire de le refaire sur le volume de l’hébergeur.
 
-Ne pas utiliser de données réelles pour valider les routes admin. Le simulateur navigateur et ses fixtures ont été retirés ; les tests utilisent uniquement des fixtures synthétiques isolées et temporaires.
+Ne pas utiliser de données réelles pour valider les routes admin. Les déploiements normaux ne chargent aucun fixture synthétique. Une démo Internet privée doit suivre [`private-demo-deployment.md`](private-demo-deployment.md) : Basic Auth côté serveur, classement d’affichage explicitement synthétique et non persistant, compte membre `@takecash.invalid` sur une base neuve, sans compte admin. Le parcours admin synthétique de [`synthetic-preview.md`](synthetic-preview.md) reste local et ne doit pas être réutilisé pour cette démo.
 
 ## 6. Sauvegarde et restauration
 

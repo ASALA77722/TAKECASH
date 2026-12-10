@@ -9,15 +9,15 @@ const apiProxyTarget = processEnvironment.TAKECASH_VITE_API_TARGET || 'http://12
 export default defineConfig({
   plugins: [react()],
   server: {
-    host: '0.0.0.0',
-    allowedHosts: true,
+    host: '127.0.0.1',
+    allowedHosts: ['.e2b.app'],
     proxy: {
       '/api': { target: apiProxyTarget, changeOrigin: false },
     },
   },
   preview: {
-    host: '0.0.0.0',
-    allowedHosts: true,
+    host: '127.0.0.1',
+    allowedHosts: ['.e2b.app'],
     proxy: {
       '/api': { target: apiProxyTarget, changeOrigin: false },
     },

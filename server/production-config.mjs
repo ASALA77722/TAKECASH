@@ -2,12 +2,20 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { decodeBackupEncryptionKey } from './backup.mjs';
 import { decodeMfaEncryptionKey } from './admin-mfa.mjs';
+import { isPathWithin, pathsOverlap, resolvePathWithExistingAncestor } from './path-safety.mjs';
 
-function requireAbsolutePath(name, value) {
+function requireAbsolutePath(name, value, expectedType = null) {
   if (typeof value !== 'string' || !path.isAbsolute(value)) {
     throw new Error(`${name} must be an explicit absolute path on a persistent mount in production.`);
   }
-  return path.resolve(value);
+  const resolved = resolvePathWithExistingAncestor(value, name);
+  if (resolved.exists && expectedType === 'directory' && !resolved.stat.isDirectory()) {
+    throw new Error(`${name} must resolve to a directory.`);
+  }
+  if (resolved.exists && expectedType === 'file' && !resolved.stat.isFile()) {
+    throw new Error(`${name} must resolve to a file path, not a directory or special file.`);
+  }
+  return resolved.path;
 }
 
 function parseOrigin(name, value) {
@@ -33,9 +41,11 @@ export function validateProductionConfig(env = process.env, projectRoot = path.r
   if (env.TAKECASH_COOKIE_SECURE !== 'true') throw new Error('Production requires TAKECASH_COOKIE_SECURE=true.');
   if (env.TAKECASH_TRUST_PROXY !== 'true') throw new Error('Production requires a trusted HTTPS reverse proxy and TAKECASH_TRUST_PROXY=true.');
 
-  const databasePath = requireAbsolutePath('TAKECASH_DATABASE_PATH', env.TAKECASH_DATABASE_PATH);
-  const backupDirectory = requireAbsolutePath('TAKECASH_BACKUP_DIR', env.TAKECASH_BACKUP_DIR);
-  if (databasePath === backupDirectory) throw new Error('SQLite database and backup paths must be different.');
+  const databasePath = requireAbsolutePath('TAKECASH_DATABASE_PATH', env.TAKECASH_DATABASE_PATH, 'file');
+  const backupDirectory = requireAbsolutePath('TAKECASH_BACKUP_DIR', env.TAKECASH_BACKUP_DIR, 'directory');
+  if (pathsOverlap(databasePath, backupDirectory)) {
+    throw new Error('SQLite database and backup directory paths must be disjoint.');
+  }
 
   const publicOrigin = parseOrigin('TAKECASH_PUBLIC_ORIGIN', env.TAKECASH_PUBLIC_ORIGIN);
   const allowedOrigins = String(env.TAKECASH_ALLOWED_ORIGINS ?? '').split(',').map((entry) => entry.trim()).filter(Boolean);
@@ -53,10 +63,41 @@ export function validateProductionConfig(env = process.env, projectRoot = path.r
   const port = parseInteger('PORT/TAKECASH_API_PORT', env.TAKECASH_API_PORT ?? env.PORT, 3001, 1, 65_535);
   const host = env.TAKECASH_API_HOST || '0.0.0.0';
   if (host !== '0.0.0.0') throw new Error('Production TAKECASH_API_HOST must be 0.0.0.0 so the platform proxy can reach the service.');
-  const staticDirectory = path.resolve(env.TAKECASH_STATIC_DIR || path.join(projectRoot, 'dist'));
+  const projectRootResolution = resolvePathWithExistingAncestor(path.resolve(projectRoot), 'Project root');
+  if (!projectRootResolution.exists || !projectRootResolution.stat.isDirectory()) {
+    throw new Error('Project root must resolve to an existing directory.');
+  }
+  const realProjectRoot = projectRootResolution.path;
+  const publicBuildDirectory = path.join(realProjectRoot, 'dist');
+  if (env.TAKECASH_STATIC_DIR && !path.isAbsolute(env.TAKECASH_STATIC_DIR)) {
+    throw new Error('TAKECASH_STATIC_DIR must be an absolute path to the public dist build directory.');
+  }
+  const configuredStaticDirectory = path.resolve(env.TAKECASH_STATIC_DIR || publicBuildDirectory);
+  if (configuredStaticDirectory !== publicBuildDirectory) {
+    throw new Error('TAKECASH_STATIC_DIR must point exactly to the public dist build directory.');
+  }
+  const staticResolution = resolvePathWithExistingAncestor(configuredStaticDirectory, 'TAKECASH_STATIC_DIR');
+  if (!staticResolution.exists || !staticResolution.stat.isDirectory()) {
+    throw new Error(`Production static build not found at ${configuredStaticDirectory}; run npm run build first.`);
+  }
+  if (staticResolution.isSymbolicLink) {
+    throw new Error('The public dist build directory must not be a symlink to another location.');
+  }
+  const staticDirectory = staticResolution.path;
+  if (staticDirectory !== publicBuildDirectory) {
+    throw new Error('The public dist build directory must resolve to the project dist directory.');
+  }
   const indexPath = path.join(staticDirectory, 'index.html');
-  if (!existsSync(indexPath) || !statSync(indexPath).isFile()) {
+  const indexResolution = resolvePathWithExistingAncestor(indexPath, 'Production static index');
+  if (!existsSync(indexPath) || !statSync(indexPath).isFile()
+    || !isPathWithin(staticDirectory, indexResolution.path)) {
     throw new Error(`Production static build not found at ${indexPath}; run npm run build first.`);
+  }
+  if (pathsOverlap(backupDirectory, staticDirectory)) {
+    throw new Error('TAKECASH_BACKUP_DIR must not overlap dist; backups and backup ancestors/descendants cannot be served by the site.');
+  }
+  if (isPathWithin(staticDirectory, databasePath)) {
+    throw new Error('TAKECASH_DATABASE_PATH must not be inside the public static dist directory.');
   }
   if (env.TAKECASH_AUTO_START_FIRST_CYCLE === 'true') {
     throw new Error('Production must not auto-open cycle #1 before a human launch review.');

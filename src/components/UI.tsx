@@ -78,10 +78,10 @@ export function MoneyValue({ value, size = 'normal', change }: { value: string; 
   return <span className={`money-value money-value--${size}`}>{change === 'up' ? <ArrowUpRight size={18} /> : change === 'down' ? <ArrowDownRight size={18} /> : null}{value}</span>;
 }
 
-export function SectionHeading({ kicker, title, description, action }: { kicker?: string; title: string; description?: string; action?: ReactNode }) {
+export function SectionHeading({ kicker, title, description, action, id }: { kicker?: string; title: string; description?: string; action?: ReactNode; id?: string }) {
   return (
     <div className="section-heading">
-      <div>{kicker && <Eyebrow>{kicker}</Eyebrow>}<h2>{title}</h2>{description && <p>{description}</p>}</div>
+      <div>{kicker && <Eyebrow>{kicker}</Eyebrow>}<h2 id={id}>{title}</h2>{description && <p>{description}</p>}</div>
       {action && <div>{action}</div>}
     </div>
   );

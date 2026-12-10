@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { createHmac, randomBytes } from 'node:crypto';
-import { execFileSync, spawn } from 'node:child_process';
-import { createServer as createTcpServer } from 'node:net';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { request as httpRequest } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import Database from 'better-sqlite3';
 import { openDatabase, closeDatabase } from '../db.mjs';
-import { AuthError, createAdminUser, getSession, issueAccountSecurityToken, loginMember, logoutSession, registerMember, verifyEmailAddress } from '../auth.mjs';
+import { AuthError, createAdminUser, createAuthenticatedSession, getSession, issueAccountSecurityToken, loginMember, logoutSession, registerMember, verifyEmailAddress } from '../auth.mjs';
 import { hashSessionToken } from '../security.mjs';
-import { decodeBase32, totpCode } from '../admin-mfa.mjs';
+import { createAdminMfaChallenge, decodeBase32, encryptMfaSecret, totpCode } from '../admin-mfa.mjs';
 import { appendAudit } from '../audit.mjs';
 import {
   applyVerifiedEventCorrection,
@@ -212,9 +212,96 @@ after(() => {
   databases.clear();
 });
 
+const DISPUTE_QUOTA_TEST_SECRET = 'synthetic-dispute-quota-shared-secret-2026';
+
+function createDisputeQuotaFixture(database, { prefix, now }) {
+  const userId = `${prefix}-member`;
+  const email = `${prefix}-member@example.test`;
+  const timestamp = new Date(now).toISOString();
+  insertBareUser(database, userId, email, 'Synthetic quota participant');
+  database.prepare('UPDATE users SET email_verified_at = ?, email_verification_required = 0 WHERE id = ?')
+    .run(timestamp, userId);
+
+  const contestId = `${prefix}-contest`;
+  const targetReachedAt = new Date(now - 24 * 60 * 60 * 1000).toISOString();
+  const reviewEndsAt = new Date(now + 4 * 60 * 60 * 1000).toISOString();
+  database.prepare(`
+    INSERT INTO leaderboard_contests (
+      id, cycle_number, target_video_ads, validated_video_ads, phase,
+      started_at, target_reached_at, review_ends_at, created_at
+    ) VALUES (?, 1, 1500000, 1500000, 'provisional', ?, ?, ?, ?)
+  `).run(contestId, targetReachedAt, targetReachedAt, reviewEndsAt, timestamp);
+  database.prepare(`
+    INSERT INTO contest_participants (contest_id, user_id, validated_video_ads, last_counted_at)
+    VALUES (?, ?, 1, ?)
+  `).run(contestId, userId, targetReachedAt);
+  const session = createAuthenticatedSession(database, {
+    userId, requestId: `${prefix}-session`, now,
+  });
+  return { userId, email, contestId, sessionToken: session.token };
+}
+
+async function startDisputeQuotaApi(database, clock) {
+  const server = createApiServer({
+    database,
+    now: () => clock.value,
+    env: {
+      NODE_ENV: 'test',
+      TAKECASH_RATE_LIMIT_SECRET: DISPUTE_QUOTA_TEST_SECRET,
+    },
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  return { server, origin, base: `${origin}/api` };
+}
+
+async function closeDisputeQuotaApi(api) {
+  if (!api) return;
+  await api.server.securityEmailService.flush();
+  if (api.server.listening) {
+    await new Promise((resolve, reject) => api.server.close((error) => error ? reject(error) : resolve()));
+  }
+}
+
+function submitSyntheticDispute(api, fixture, sequence) {
+  return fetch(`${api.base}/leaderboard/disputes`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Origin: api.origin,
+      Cookie: `takecash_session=${fixture.sessionToken}`,
+    },
+    body: JSON.stringify({
+      contestId: fixture.contestId,
+      category: 'synthetic quota test',
+      message: `Synthetic dispute request ${sequence}`,
+    }),
+  });
+}
+
+function rawLoopbackGet(port, requestPath) {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest({
+      hostname: '127.0.0.1', port, method: 'GET', path: requestPath,
+    }, (response) => {
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.on('end', () => resolve({
+        status: response.statusCode,
+        body: Buffer.concat(chunks).toString('utf8'),
+      }));
+    });
+    request.on('error', reject);
+    request.end();
+  });
+}
+
 test('SQLite migration creates an empty schema, protects append-only audit, and keeps the fixed prize total', (t) => {
   const database = track(newDatabase(), t);
-  assert.deepEqual(database.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((row) => row.version), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(database.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((row) => row.version), [1, 2, 3, 4, 5, 6, 7, 8]);
   assert.equal(database.prepare('SELECT COUNT(*) AS n FROM users').get().n, 0);
   assert.equal(database.prepare('SELECT COUNT(*) AS n FROM advertising_providers').get().n, 0);
   assert.equal(database.prepare('SELECT COUNT(*) AS n FROM leaderboard_contests').get().n, 0);
@@ -331,6 +418,8 @@ test('migration 003 preserves legacy events and backfills only unambiguous provi
     assert.deepEqual(database.prepare('SELECT provider_id AS providerId, external_conversion_id AS conversionId, source_event_id AS sourceEventId FROM provider_conversion_claims').all(), [
       { providerId: 'legacy-provider', conversionId: 'legacy-conversion-unique', sourceEventId: 'legacy-unique' },
     ]);
+    database.exec(readFileSync(new URL('007_financial_receipt_reversals.sql', migrationRoot), 'utf8'));
+    database.exec(readFileSync(new URL('008_member_data_rights.sql', migrationRoot), 'utf8'));
     const alertCodes = getAdminFinancialOverview(database).alerts.map((alert) => alert.code);
     assert.ok(alertCodes.includes('legacy_duplicate_conversion'));
     assert.ok(alertCodes.includes('legacy_conversion_identity_missing'));
@@ -428,7 +517,9 @@ test('estimated and confirmed revenue are idempotent, corrections append and col
   }), (error) => error.code === 'INVALID_REVENUE_STAGE');
   assert.deepEqual(getVerifiedFundingSummary(database, contest.id), {
     requiredCents: 346_500, collectedCents: 346_500, allocatedCents: 0,
-    availableCents: 346_500, reservedCents: 346_500, reconciliationCount: 1,
+    availableCents: 346_500, reservedCents: 346_500,
+    pendingReversalCents: 0, reservationShortfallCents: 0,
+    allocatedShortfallCents: 0, reconciliationCount: 1,
   }, 'only the independently reviewed global receipt funds the cycle; estimated and confirmed entries do not increase the pool');
 
   const cancellation = recordProviderRevenueAdjustment(database, {
@@ -1043,7 +1134,197 @@ test('reaching the video target automatically persists a complete provisional sn
   assert.equal(getAdminLeaderboardOverview(database, now).canApproveFinalization, false);
 });
 
-test('ranking tie-break is stable; a completed cycle waits for human approval, then finalizes 100 eligible members atomically', (t) => {
+test('a corrected provisional cycle reopens, reaches a new snapshot, and finalizes only that reviewed revision', (t) => {
+  const database = track(newDatabase(), t);
+  const adminId = 'admin-full-correction-cycle';
+  const leaderId = 'correction-cycle-member-000';
+  const providerId = 'correction-cycle-provider';
+  insertBareAdmin(database, adminId);
+  const contest = startFundedContest(database, adminId, 'correction-cycle-start');
+  insertApprovedTestProvider(database, providerId, adminId);
+
+  const baseTime = Date.now();
+  const participantTime = new Date(baseTime - 1_000).toISOString();
+  const participantIds = [];
+  const insertParticipant = database.prepare(`
+    INSERT INTO contest_participants (contest_id, user_id, validated_video_ads, last_counted_at)
+    VALUES (?, ?, ?, ?)
+  `);
+  insertBareUser(database, leaderId, `${leaderId}@example.test`, 'Cycle leader');
+  participantIds.push(leaderId);
+  insertParticipant.run(contest.id, leaderId, 1_499_900, participantTime);
+  for (let index = 1; index < 100; index += 1) {
+    const id = `correction-cycle-member-${String(index).padStart(3, '0')}`;
+    insertBareUser(database, id, `${id}@example.test`, `Member ${index}`);
+    participantIds.push(id);
+    insertParticipant.run(contest.id, id, 1, participantTime);
+  }
+  database.prepare('UPDATE leaderboard_contests SET validated_video_ads = 1499999 WHERE id = ?').run(contest.id);
+
+  const positions = Array.from({ length: 100 }, (_, index) => index + 1);
+  const assertPositionsAndRewards = (rows, rewardField) => {
+    assert.equal(rows.length, 100);
+    assert.deepEqual(rows.map((row) => row.position), positions);
+    assert.deepEqual(rows.map((row) => row[rewardField]), positions.map(getPrizeForRank));
+    assert.equal(rows.reduce((total, row) => total + row[rewardField], 0), 346_500);
+  };
+  const currentRankings = () => getAdminLeaderboardOverview(database).rows;
+  const readSnapshotRows = (snapshotId) => database.prepare(`
+    SELECT user_id, position, pseudonym_snapshot, validated_video_ads, prize_cents, tie_break_at
+    FROM leaderboard_snapshot_rows WHERE snapshot_id = ? ORDER BY position
+  `).all(snapshotId);
+
+  const belowThresholdRows = currentRankings();
+  assertPositionsAndRewards(belowThresholdRows, 'rewardCents');
+  assert.equal(belowThresholdRows[0].userId, leaderId);
+  assert.equal(belowThresholdRows[99].userId, participantIds[99]);
+
+  const submitValidatedEvent = ({ userId, attemptId, conversionId, eventBase, now, label }) => {
+    const event = (state, offset, extra = {}) => ({
+      providerId,
+      userId,
+      externalAttemptId: attemptId,
+      externalEventId: `${attemptId}-${state}`,
+      state,
+      providerOccurredAt: new Date(eventBase + offset).toISOString(),
+      signatureVerifiedAt: new Date(eventBase + offset + 100).toISOString(),
+      payloadSha256: getPayloadDigest(`${label} ${state}`),
+      ...extra,
+    });
+    assert.equal(recordProviderVideoLifecycleEvent(database, event('started', 0), { now }).accepted, true);
+    assert.equal(recordProviderVideoLifecycleEvent(database, event('completed', 1_000), { now }).accepted, true);
+    const validation = recordProviderVideoLifecycleEvent(database, event('validated', 2_000, {
+      externalConversionId: conversionId,
+      providerConfirmedAt: new Date(eventBase + 2_000).toISOString(),
+    }), { now, requestId: `${attemptId}-validated` });
+    assert.equal(validation.accepted, true);
+    assert.equal(validation.validatedAds, 1_500_000);
+    assert.equal(validation.provisional, true);
+    return database.prepare('SELECT id FROM contest_ad_events WHERE external_conversion_id = ?').get(conversionId).id;
+  };
+
+  const firstEventId = submitValidatedEvent({
+    userId: leaderId,
+    attemptId: 'correction-cycle-first-threshold',
+    conversionId: 'correction-cycle-first-conversion',
+    eventBase: baseTime + 1_000,
+    now: baseTime + 6_000,
+    label: 'first threshold event',
+  });
+  const firstCycle = database.prepare(`
+    SELECT phase, validated_video_ads, target_reached_at, review_ends_at
+    FROM leaderboard_contests WHERE id = ?
+  `).get(contest.id);
+  assert.equal(firstCycle.phase, 'provisional');
+  assert.equal(firstCycle.validated_video_ads, 1_500_000);
+  const firstSnapshot = database.prepare(`
+    SELECT id, revision FROM leaderboard_snapshots
+    WHERE contest_id = ? AND kind = 'provisional' ORDER BY revision
+  `).get(contest.id);
+  assert.equal(firstSnapshot.revision, 1);
+  const firstSnapshotRows = readSnapshotRows(firstSnapshot.id);
+  assertPositionsAndRewards(firstSnapshotRows, 'prize_cents');
+  assert.equal(firstSnapshotRows[0].user_id, leaderId);
+  assert.equal(firstSnapshotRows[0].validated_video_ads, 1_499_901);
+  assert.equal(firstSnapshotRows[99].user_id, participantIds[99]);
+
+  const correction = applyVerifiedEventCorrection(database, {
+    contestId: contest.id,
+    eventId: firstEventId,
+    userId: leaderId,
+    reason: 'Reverse the first threshold event for this regression test.',
+    actorUserId: adminId,
+    requestId: 'correction-cycle-reopen',
+  });
+  assert.equal(correction.validatedAds, 1_499_999);
+  assert.equal(correction.reopened, true);
+  const reopened = database.prepare(`
+    SELECT phase, validated_video_ads, target_reached_at, review_ends_at
+    FROM leaderboard_contests WHERE id = ?
+  `).get(contest.id);
+  assert.deepEqual(reopened, {
+    phase: 'active', validated_video_ads: 1_499_999, target_reached_at: null, review_ends_at: null,
+  });
+  const reopenedRankings = currentRankings();
+  assertPositionsAndRewards(reopenedRankings, 'rewardCents');
+  assert.equal(reopenedRankings[0].userId, leaderId);
+  assert.deepEqual(readSnapshotRows(firstSnapshot.id), firstSnapshotRows,
+    'the first immutable snapshot stays intact but is no longer eligible for approval');
+  assert.deepEqual(finalizeExpiredContests(database, baseTime + 24 * 60 * 60 * 1000), []);
+  assert.throws(() => approveContestFinalization(database, {
+    contestId: contest.id, reviewerUserId: adminId,
+    reason: 'Stale snapshot should not be approvable after reopening.',
+    requestId: 'correction-cycle-stale-approval', now: baseTime + 24 * 60 * 60 * 1000,
+  }), (error) => error.code === 'FINALIZATION_NOT_REVIEWABLE');
+  assert.equal(database.prepare("SELECT COUNT(*) AS count FROM leaderboard_snapshots WHERE contest_id = ? AND kind = 'final'")
+    .get(contest.id).count, 0);
+
+  submitValidatedEvent({
+    userId: participantIds[99],
+    attemptId: 'correction-cycle-second-threshold',
+    conversionId: 'correction-cycle-second-conversion',
+    eventBase: baseTime + 30_000,
+    now: baseTime + 35_000,
+    label: 'second threshold event',
+  });
+  const snapshots = database.prepare(`
+    SELECT id, revision, supersedes_snapshot_id AS supersedesSnapshotId
+    FROM leaderboard_snapshots WHERE contest_id = ? AND kind = 'provisional' ORDER BY revision
+  `).all(contest.id);
+  assert.equal(snapshots.length, 2);
+  assert.equal(snapshots[0].id, firstSnapshot.id);
+  assert.equal(snapshots[1].revision, 2);
+  assert.equal(snapshots[1].supersedesSnapshotId, firstSnapshot.id);
+  const secondSnapshotRows = readSnapshotRows(snapshots[1].id);
+  assertPositionsAndRewards(secondSnapshotRows, 'prize_cents');
+  assert.equal(secondSnapshotRows[0].user_id, leaderId);
+  assert.equal(secondSnapshotRows[0].validated_video_ads, 1_499_900);
+  assert.equal(secondSnapshotRows[1].user_id, participantIds[99]);
+  assert.equal(secondSnapshotRows[1].validated_video_ads, 2);
+  assert.equal(secondSnapshotRows[1].prize_cents, 52_500);
+  assert.equal(secondSnapshotRows[99].prize_cents, 700);
+  const secondRankings = currentRankings();
+  assertPositionsAndRewards(secondRankings, 'rewardCents');
+  assert.equal(secondRankings[0].userId, leaderId);
+  assert.equal(secondRankings[1].userId, participantIds[99]);
+
+  database.prepare('UPDATE users SET pseudonym = ? WHERE id = ?')
+    .run('Review-time pseudonym change', participantIds[99]);
+  const finalizationTime = Date.parse(database.prepare('SELECT review_ends_at FROM leaderboard_contests WHERE id = ?')
+    .get(contest.id).review_ends_at);
+  assert.deepEqual(finalizeExpiredContests(database, finalizationTime), [
+    { cycleNumber: 1, status: 'awaiting_human_approval', decision: null },
+  ]);
+  const approval = approveContestFinalization(database, {
+    contestId: contest.id,
+    reviewerUserId: adminId,
+    reason: 'Approve the second immutable snapshot after review.',
+    requestId: 'correction-cycle-final-approval',
+    now: finalizationTime,
+  });
+  assert.equal(approval.review.provisionalSnapshotId, snapshots[1].id);
+  assert.equal(approval.results[0].status, 'finalized');
+  assert.equal(approval.results[0].renewalStatus, 'blocked_insufficient_funds');
+
+  const finalSnapshotId = database.prepare("SELECT id FROM leaderboard_snapshots WHERE contest_id = ? AND kind = 'final'")
+    .get(contest.id).id;
+  const finalSnapshotRows = readSnapshotRows(finalSnapshotId);
+  assert.deepEqual(finalSnapshotRows, secondSnapshotRows,
+    'the final snapshot copies the exact latest provisional rows approved by the reviewer');
+  assertPositionsAndRewards(finalSnapshotRows, 'prize_cents');
+  assert.equal(finalSnapshotRows[1].pseudonym_snapshot, secondSnapshotRows[1].pseudonym_snapshot);
+  const payouts = database.prepare(`
+    SELECT user_id, position, amount_cents, state FROM contest_payouts
+    WHERE contest_id = ? ORDER BY position
+  `).all(contest.id);
+  assert.equal(payouts.length, 100);
+  assert.deepEqual(payouts.map((row) => [row.user_id, row.position, row.amount_cents]),
+    finalSnapshotRows.map((row) => [row.user_id, row.position, row.prize_cents]));
+  assert.ok(payouts.every((row) => row.state === 'waiting_funds'));
+  assert.equal(payouts.reduce((total, row) => total + row.amount_cents, 0), 346_500);
+});
+
+test('approved provisional rows remain the final result when a member changes pseudonym during review', (t) => {
   const database = track(newDatabase(), t);
   const adminId = 'admin-fixture';
   insertBareUser(database, adminId, 'admin-fixture@example.test', 'Admin');
@@ -1143,6 +1424,16 @@ test('ranking tie-break is stable; a completed cycle waits for human approval, t
       : position <= 10 ? 7_000 : position <= 20 ? 3_500 : position <= 50 ? 1_400 : 700;
     insertProvisionalRow.run(provisionalSnapshotId, row.userId, position, row.pseudonym, row.validatedAds, prize, row.tieBreakAt);
   });
+  const approvedSnapshotRows = database.prepare(`
+    SELECT user_id, position, pseudonym_snapshot, validated_video_ads, prize_cents, tie_break_at
+    FROM leaderboard_snapshot_rows WHERE snapshot_id = ? ORDER BY position
+  `).all(provisionalSnapshotId);
+  database.prepare('UPDATE users SET pseudonym = ? WHERE id = ?')
+    .run('Pseudo modifié pendant la revue', 'winner-001');
+  assert.equal(database.prepare('SELECT pseudonym FROM users WHERE id = ?').get('winner-001').pseudonym,
+    'Pseudo modifié pendant la revue');
+  assert.equal(approvedSnapshotRows.find((row) => row.user_id === 'winner-001').pseudonym_snapshot, 'Gagnant 1',
+    'the reviewed snapshot already contains the pseudonym submitted for approval');
 
   const disputeId = 'fixture-open-dispute';
   database.prepare(`
@@ -1158,20 +1449,39 @@ test('ranking tie-break is stable; a completed cycle waits for human approval, t
   const waiting = finalizeExpiredContests(database, baseTime);
   assert.deepEqual(waiting, [{ cycleNumber: 1, status: 'awaiting_human_approval', decision: null }]);
   assert.equal(getAdminLeaderboardOverview(database, baseTime).canApproveFinalization, true);
+  const independentReviewerId = 'independent-final-reviewer';
+  insertBareAdmin(database, independentReviewerId, 'independent-final-reviewer@example.test', 'Independent reviewer');
+  assert.equal(getAdminLeaderboardOverview(database, baseTime, adminId).canCurrentReviewerApproveFinalization, false);
+  assert.equal(getAdminLeaderboardOverview(database, baseTime, independentReviewerId).canCurrentReviewerApproveFinalization, true);
   assert.equal(database.prepare("SELECT phase FROM leaderboard_contests WHERE cycle_number = 1").get().phase, 'provisional');
   assert.equal(database.prepare('SELECT COUNT(*) AS n FROM contest_payouts').get().n, 0);
   assert.throws(() => approveContestFinalization(database, {
     contestId: contest.id, reviewerUserId: 'winner-001', reason: 'Manual approval from a member account.',
     requestId: 'member-finalization-approval', now: baseTime,
   }), (error) => error.code === 'ADMIN_REQUIRED');
+  assert.throws(() => approveContestFinalization(database, {
+    contestId: contest.id, reviewerUserId: adminId, reason: 'Same dispute handler must not approve.',
+    requestId: 'same-admin-finalization-approval', now: baseTime,
+  }), (error) => error.code === 'FINALIZATION_REVIEWER_HANDLED_DISPUTE');
   const approval = approveContestFinalization(database, {
-    contestId: contest.id, reviewerUserId: adminId, reason: 'Snapshot reviewed after the contestation period.',
+    contestId: contest.id, reviewerUserId: independentReviewerId, reason: 'Snapshot reviewed after the contestation period.',
     requestId: 'admin-finalization-approval', now: baseTime,
   });
   assert.equal(approval.review.decision, 'approved');
+  assert.equal(database.prepare('SELECT reviewer_user_id AS reviewerUserId FROM contest_finalization_reviews WHERE id = ?')
+    .get(approval.review.id).reviewerUserId, independentReviewerId);
   assert.equal(approval.review.provisionalSnapshotId, provisionalSnapshotId);
   assert.deepEqual(approval.results, [{ cycleNumber: 1, status: 'finalized', nextCycle: 2 }]);
   assert.equal(database.prepare("SELECT phase FROM leaderboard_contests WHERE cycle_number = 1").get().phase, 'finalized');
+  const finalSnapshotId = database.prepare("SELECT id FROM leaderboard_snapshots WHERE contest_id = ? AND kind = 'final'").get(contest.id).id;
+  const finalSnapshotRows = database.prepare(`
+    SELECT user_id, position, pseudonym_snapshot, validated_video_ads, prize_cents, tie_break_at
+    FROM leaderboard_snapshot_rows WHERE snapshot_id = ? ORDER BY position
+  `).all(finalSnapshotId);
+  assert.deepEqual(finalSnapshotRows, approvedSnapshotRows,
+    'final results must copy every field from the exact provisional snapshot approved by the reviewer');
+  assert.equal(finalSnapshotRows.find((row) => row.user_id === 'winner-001').pseudonym_snapshot, 'Gagnant 1',
+    'a current profile change cannot rewrite the reviewed pseudonym');
   assert.throws(() => createDispute(database, {
     userId: 'winner-001', contestId: contest.id, category: 'classement',
     message: 'Tentative après finalisation.', requestId: 'dispute-after-finalization', now: () => baseTime,
@@ -1200,6 +1510,81 @@ test('ranking tie-break is stable; a completed cycle waits for human approval, t
   assert.equal(memberArchive.length, 1);
   assert.equal(memberArchive[0].rows.length, 100);
   assert.equal(Object.hasOwn(memberArchive[0].rows[0], 'userId'), false);
+});
+
+test('login MFA failures share a bounded account limit across challenges and sources', async (t) => {
+  const database = track(newDatabase(), t);
+  let clock = Date.UTC(2030, 2, 4, 10, 0, 0);
+  const mfaKey = randomBytes(32);
+  const totpSecret = randomBytes(20);
+  const admin = await createAdminUser(database, {
+    email: 'mfa-failure-admin@example.test',
+    password: 'a very secure administrator passphrase 4837',
+    pseudonym: 'MFA failure regression',
+  });
+  const encrypted = encryptMfaSecret(totpSecret, mfaKey);
+  const timestamp = new Date(clock).toISOString();
+  database.prepare(`
+    INSERT INTO admin_mfa_credentials (
+      user_id, secret_ciphertext, secret_iv, secret_tag, enabled_at,
+      last_totp_counter, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, -1, ?, ?)
+  `).run(admin.id, encrypted.ciphertext, encrypted.iv, encrypted.tag, timestamp, timestamp, timestamp);
+
+  const server = createApiServer({
+    database,
+    now: () => clock,
+    env: {
+      NODE_ENV: 'test',
+      TAKECASH_TRUST_PROXY: 'true',
+      TAKECASH_RATE_LIMIT_SECRET: 'persistent-admin-mfa-test-secret-2026',
+      TAKECASH_MFA_ENCRYPTION_KEY: mfaKey.toString('base64'),
+    },
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const base = `${origin}/api`;
+  t.after(async () => {
+    await server.securityEmailService.flush();
+    if (server.listening) await new Promise((resolve) => server.close(resolve));
+  });
+
+  const verify = (challenge, code, source) => fetch(`${base}/auth/mfa/verify`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Origin: origin,
+      Cookie: `takecash_admin_challenge=${challenge}`,
+      'X-Forwarded-For': source,
+    },
+    body: JSON.stringify({ code }),
+  });
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    const challenge = createAdminMfaChallenge(database, admin.id, 'admin_mfa_login', clock);
+    const response = await verify(challenge.token, 'not-a-six-digit-code', `198.51.100.${attempt}`);
+    assert.equal(response.status, 401, `invalid MFA code ${attempt} is checked on its own challenge`);
+    assert.equal((await response.json()).error, 'admin_mfa_code_invalid');
+  }
+  const failureCount = database.prepare("SELECT attempts FROM auth_rate_limits WHERE scope = 'admin-mfa-login'").get();
+  assert.equal(failureCount.attempts, 5, 'the account failure count persists across replaced challenges and source IPs');
+
+  const blockedChallenge = createAdminMfaChallenge(database, admin.id, 'admin_mfa_login', clock);
+  const blocked = await verify(blockedChallenge.token, totpCode(totpSecret, clock), '203.0.113.77');
+  assert.equal(blocked.status, 429, 'even a correct code is temporarily blocked once the account failure limit is reached');
+  assert.equal((await blocked.json()).error, 'rate_limited');
+  assert.equal(blocked.headers.get('retry-after'), '900');
+  assert.equal(database.prepare("SELECT attempts FROM auth_rate_limits WHERE scope = 'admin-mfa-login'").get().attempts, 5,
+    'blocked requests do not extend the fixed lockout window');
+  assert.equal(database.prepare('SELECT COUNT(*) AS count FROM auth_sessions WHERE user_id = ?').get(admin.id).count, 0);
+
+  clock += 15 * 60 * 1000;
+  const afterWindowChallenge = createAdminMfaChallenge(database, admin.id, 'admin_mfa_login', clock);
+  const afterWindow = await verify(afterWindowChallenge.token, totpCode(totpSecret, clock), '203.0.113.77');
+  assert.equal(afterWindow.status, 200, 'the account is usable again when the bounded window expires');
+  assert.match(afterWindow.headers.get('set-cookie'), /takecash_session=/);
+  assert.equal(database.prepare('SELECT COUNT(*) AS count FROM auth_sessions WHERE user_id = ?').get(admin.id).count, 1);
+  assert.equal(database.prepare("SELECT COUNT(*) AS count FROM auth_rate_limits WHERE scope = 'admin-mfa-login'").get().count, 0,
+    'successful MFA clears the account failure streak');
 });
 
 test('MFA status requires a live administrator session and returns no secret material', async (t) => {
@@ -1649,6 +2034,110 @@ test('simultaneous contest requests serialize with review-window finalization', 
   }), (error) => error.code === 'DISPUTE_WINDOW_CLOSED');
 });
 
+test('one API instance refuses the sixth contest dispute within one hour', async (t) => {
+  const database = track(newDatabase(), t);
+  const clock = { value: Date.UTC(2030, 0, 2, 12, 0, 0) };
+  const fixture = createDisputeQuotaFixture(database, { prefix: 'single-instance-quota', now: clock.value });
+  const api = await startDisputeQuotaApi(database, clock);
+  t.after(() => closeDisputeQuotaApi(api));
+
+  const responses = [];
+  for (let sequence = 1; sequence <= 6; sequence += 1) {
+    responses.push(await submitSyntheticDispute(api, fixture, sequence));
+  }
+  assert.deepEqual(responses.map((response) => response.status), [201, 201, 201, 201, 201, 429]);
+  assert.deepEqual(await responses[5].json(), { error: 'rate_limited' });
+  assert.equal(responses[5].headers.get('retry-after'), '3600');
+  assert.equal(database.prepare('SELECT COUNT(*) AS count FROM contest_disputes WHERE user_id = ?')
+    .get(fixture.userId).count, 5);
+  assert.equal(database.prepare("SELECT attempts FROM auth_rate_limits WHERE scope = 'contest-dispute'").get().attempts, 6);
+});
+
+test('contest dispute quota is shared, survives restart, expires after one hour, and stores no personal identifiers', async (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'takecash-dispute-quota-shared-'));
+  const databasePath = path.join(root, 'quota.sqlite');
+  const databases = [openDatabase(databasePath), openDatabase(databasePath)];
+  const apis = [];
+  t.after(async () => {
+    for (const api of apis) await closeDisputeQuotaApi(api);
+    for (const database of new Set(databases)) closeDatabase(database);
+    rmSync(root, { recursive: true, force: true });
+  });
+  const clock = { value: Date.UTC(2030, 0, 2, 12, 0, 0) };
+  const fixture = createDisputeQuotaFixture(databases[0], { prefix: 'shared-instance-quota', now: clock.value });
+  const first = await startDisputeQuotaApi(databases[0], clock);
+  const second = await startDisputeQuotaApi(databases[1], clock);
+  apis.push(first, second);
+
+  const initialStatuses = [];
+  for (let sequence = 1; sequence <= 5; sequence += 1) {
+    const api = sequence <= 3 ? first : second;
+    initialStatuses.push((await submitSyntheticDispute(api, fixture, sequence)).status);
+  }
+  const sixth = await submitSyntheticDispute(second, fixture, 6);
+  assert.deepEqual(initialStatuses, [201, 201, 201, 201, 201]);
+  assert.equal(sixth.status, 429, 'the sixth request is refused across the two API instances');
+  assert.equal((await sixth.json()).error, 'rate_limited');
+
+  const persisted = databases[1].prepare(`
+    SELECT scope, key_hash AS keyHash, window_started_at AS windowStartedAt,
+      attempts, updated_at AS updatedAt
+    FROM auth_rate_limits WHERE scope = 'contest-dispute'
+  `).get();
+  assert.equal(persisted.attempts, 6);
+  assert.match(persisted.keyHash, /^[a-f0-9]{64}$/);
+  assert.notEqual(persisted.keyHash, fixture.userId);
+  assert.equal(JSON.stringify(persisted).includes(fixture.email), false);
+  assert.equal(JSON.stringify(persisted).includes(fixture.sessionToken), false);
+
+  await closeDisputeQuotaApi(second);
+  closeDatabase(databases[1]);
+  databases[1] = openDatabase(databasePath);
+  const restarted = await startDisputeQuotaApi(databases[1], clock);
+  apis.push(restarted);
+  const afterRestart = await submitSyntheticDispute(restarted, fixture, 7);
+  assert.equal(afterRestart.status, 429, 'restarting an API instance does not reset the SQLite quota');
+  assert.equal(databases[1].prepare("SELECT attempts FROM auth_rate_limits WHERE scope = 'contest-dispute'").get().attempts, 7);
+
+  clock.value += 60 * 60 * 1000;
+  const afterWindow = await submitSyntheticDispute(restarted, fixture, 8);
+  assert.equal(afterWindow.status, 201, 'the fixed one-hour window expires at its exact boundary');
+  const reset = databases[1].prepare(`
+    SELECT attempts, window_started_at AS windowStartedAt
+    FROM auth_rate_limits WHERE scope = 'contest-dispute'
+  `).get();
+  assert.equal(reset.attempts, 1);
+  assert.equal(reset.windowStartedAt, new Date(clock.value).toISOString());
+});
+
+test('concurrent contest requests across API instances cannot exceed the shared five-request quota', async (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'takecash-dispute-quota-race-'));
+  const databasePath = path.join(root, 'quota.sqlite');
+  const databases = [openDatabase(databasePath), openDatabase(databasePath)];
+  const apis = [];
+  t.after(async () => {
+    for (const api of apis) await closeDisputeQuotaApi(api);
+    for (const database of databases) closeDatabase(database);
+    rmSync(root, { recursive: true, force: true });
+  });
+  const clock = { value: Date.UTC(2030, 0, 2, 12, 0, 0) };
+  const fixture = createDisputeQuotaFixture(databases[0], { prefix: 'concurrent-instance-quota', now: clock.value });
+  const first = await startDisputeQuotaApi(databases[0], clock);
+  const second = await startDisputeQuotaApi(databases[1], clock);
+  apis.push(first, second);
+
+  const responses = await Promise.all(Array.from({ length: 12 }, (_, index) =>
+    submitSyntheticDispute(index % 2 === 0 ? first : second, fixture, index + 1)));
+  const statuses = responses.map((response) => response.status);
+  await Promise.all(responses.map((response) => response.arrayBuffer()));
+  assert.equal(statuses.filter((status) => status === 201).length, 5);
+  assert.equal(statuses.filter((status) => status === 429).length, 7);
+  assert.equal(statuses.every((status) => status === 201 || status === 429), true);
+  assert.equal(databases[0].prepare('SELECT COUNT(*) AS count FROM contest_disputes WHERE user_id = ?')
+    .get(fixture.userId).count, 5);
+  assert.equal(databases[0].prepare("SELECT attempts FROM auth_rate_limits WHERE scope = 'contest-dispute'").get().attempts, 12);
+});
+
 test('disputes require active participant membership and resolution is audited', async (t) => {
   const database = track(newDatabase(), t);
   const admin = await createAdminUser(database, { email: 'admin-dispute@example.test', password: 'secure admin dispute password' });
@@ -1695,7 +2184,7 @@ test('encrypted SQLite backup restores to a new private file and rejects a wrong
     retentionCount: 3,
     now: Date.UTC(2026, 11, 8, 12, 30, 0),
   });
-  assert.equal(created.schemaVersion, 6);
+  assert.equal(created.schemaVersion, 8);
   assert.equal(statSync(created.path).mode & 0o777, 0o600);
   assert.equal(statSync(backupDirectory).mode & 0o777, 0o700);
   const ciphertext = readFileSync(created.path);
@@ -1703,7 +2192,7 @@ test('encrypted SQLite backup restores to a new private file and rejects a wrong
   assert.equal(ciphertext.includes(Buffer.from('backup@example.test')), false);
 
   const restored = await restoreEncryptedBackup({ backupPath: created.path, targetPath: restoredPath, encryptionKey: encodedKey });
-  assert.equal(restored.schemaVersion, 6);
+  assert.equal(restored.schemaVersion, 8);
   assert.equal(statSync(restoredPath).mode & 0o777, 0o600);
   const restoredDatabase = track(openDatabase(restoredPath), t);
   assert.deepEqual(restoredDatabase.prepare('SELECT id, email, pseudonym FROM users').get(), {
@@ -1756,6 +2245,7 @@ test('production configuration rejects insecure or incomplete deployment setting
     TAKECASH_RATE_LIMIT_SECRET: randomBytes(32).toString('hex'),
     TAKECASH_COOKIE_SECURE: 'true',
     TAKECASH_TRUST_PROXY: 'true',
+    TAKECASH_STATIC_DIR: staticDirectory,
     PORT: '48123',
   };
   const config = validateProductionConfig(validEnvironment, root);
@@ -1763,7 +2253,27 @@ test('production configuration rejects insecure or incomplete deployment setting
   assert.equal(config.port, 48123);
   assert.equal(config.databasePath, validEnvironment.TAKECASH_DATABASE_PATH);
   assert.equal(config.backupRetentionCount, 14);
+  assert.equal(config.staticDirectory, staticDirectory);
+  assert.equal(validateProductionConfig({ ...validEnvironment, TAKECASH_STATIC_DIR: undefined }, root).staticDirectory, staticDirectory);
   assert.equal(Buffer.isBuffer(config.backupKey), true);
+
+  assert.throws(() => validateProductionConfig({ ...validEnvironment, TAKECASH_STATIC_DIR: root }, root), /exactly to the public dist/);
+  const outsideBuild = mkdtempSync(path.join(os.tmpdir(), 'takecash-production-static-outside-'));
+  try {
+    mkdirSync(path.join(outsideBuild, 'dist'));
+    writeFileSync(path.join(outsideBuild, 'dist', 'index.html'), '<!doctype html>');
+    assert.throws(() => validateProductionConfig({ ...validEnvironment, TAKECASH_STATIC_DIR: path.join(outsideBuild, 'dist') }, root), /exactly to the public dist/);
+  } finally {
+    rmSync(outsideBuild, { recursive: true, force: true });
+  }
+  const symlinkRoot = mkdtempSync(path.join(os.tmpdir(), 'takecash-production-static-symlink-'));
+  try {
+    const linkedBuild = path.join(symlinkRoot, 'dist');
+    symlinkSync(staticDirectory, linkedBuild, 'dir');
+    assert.throws(() => validateProductionConfig({ ...validEnvironment, TAKECASH_STATIC_DIR: linkedBuild }, symlinkRoot), /must not be a symlink/);
+  } finally {
+    rmSync(symlinkRoot, { recursive: true, force: true });
+  }
 
   assert.throws(() => validateProductionConfig({ ...validEnvironment, TAKECASH_COOKIE_SECURE: 'false' }, root), /COOKIE_SECURE=true/);
   assert.throws(() => validateProductionConfig({ ...validEnvironment, TAKECASH_TRUST_PROXY: 'false' }, root), /TRUST_PROXY=true/);
@@ -1774,6 +2284,7 @@ test('production configuration rejects insecure or incomplete deployment setting
   assert.throws(() => validateProductionConfig({ ...validEnvironment, TAKECASH_FINALIZE_INTERVAL_MS: 'not-a-number' }, root), /TAKECASH_FINALIZE_INTERVAL_MS/);
   assert.throws(() => validateProductionConfig({ ...validEnvironment, TAKECASH_AUTO_START_FIRST_CYCLE: 'true' }, root), /human launch review/);
   assert.throws(() => validateProductionConfig({ ...validEnvironment, TAKECASH_API_HOST: '127.0.0.1' }, root), /0.0.0.0/);
+  assert.throws(() => validateProductionConfig({ ...validEnvironment, PORT: '0' }, root), /integer from 1 to 65535/);
 });
 
 test('production API serves the built SPA safely while protecting admin routes and keeping registration closed', async (t) => {
@@ -1782,8 +2293,14 @@ test('production API serves the built SPA safely while protecting admin routes a
   mkdirSync(path.join(staticDirectory, 'assets'), { recursive: true });
   writeFileSync(path.join(staticDirectory, 'index.html'), '<!doctype html><html><title>TakeCash production fixture</title></html>');
   writeFileSync(path.join(staticDirectory, 'assets', 'app.js'), 'console.log("fixture");');
-  writeFileSync(path.join(root, 'private.txt'), 'never serve this file');
-  symlinkSync(path.join(root, 'private.txt'), path.join(staticDirectory, 'leak.txt'));
+  writeFileSync(path.join(staticDirectory, '.env'), 'SYNTHETIC_PRIVATE_ENV=not-for-http');
+  writeFileSync(path.join(staticDirectory, '.env.example'), 'SYNTHETIC_EXAMPLE_KEY=not-for-http');
+  writeFileSync(path.join(staticDirectory, 'private.pem'), 'SYNTHETIC PRIVATE KEY');
+  writeFileSync(path.join(staticDirectory, 'signing.key'), 'SYNTHETIC PRIVATE KEY');
+  writeFileSync(path.join(staticDirectory, 'server.conf'), 'SYNTHETIC_PRIVATE_CONFIG=true');
+  writeFileSync(path.join(root, 'outside.txt'), 'never serve this file');
+  symlinkSync(path.join(root, 'outside.txt'), path.join(staticDirectory, 'leak.txt'));
+  symlinkSync(path.join(staticDirectory, '.env'), path.join(staticDirectory, 'env-alias.txt'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
 
   const database = track(newDatabase(), t);
@@ -1805,6 +2322,10 @@ test('production API serves the built SPA safely while protecting admin routes a
   assert.equal(page.headers.get('referrer-policy'), 'no-referrer');
   assert.equal(page.headers.get('strict-transport-security'), 'max-age=31536000');
   assert.match(await page.text(), /TakeCash production fixture/);
+  const privacyRoute = await fetch(`${base}/confidentialite`, { headers: { 'X-Forwarded-Proto': 'https' } });
+  assert.equal(privacyRoute.status, 200, 'the public confidentiality deep link receives the SPA shell');
+  assert.match(privacyRoute.headers.get('content-type'), /text\/html/);
+  assert.match(await privacyRoute.text(), /TakeCash production fixture/);
 
   const asset = await fetch(`${base}/assets/app.js`);
   assert.equal(asset.status, 200);
@@ -1813,6 +2334,13 @@ test('production API serves the built SPA safely while protecting admin routes a
   assert.equal(await asset.text(), 'console.log("fixture");');
   assert.equal((await fetch(`${base}/assets/missing.js`)).status, 404);
   assert.equal((await fetch(`${base}/leak.txt`)).status, 403);
+  for (const sensitivePath of ['/.env', '/.env.example', '/private.pem', '/signing.key', '/server.conf', '/env-alias.txt']) {
+    const response = await fetch(`${base}${sensitivePath}`);
+    assert.equal(response.status, 404, `${sensitivePath} is unavailable from the static root`);
+    assert.doesNotMatch(await response.text(), /SYNTHETIC|PRIVATE KEY/);
+  }
+  assert.equal((await rawLoopbackGet(server.address().port, '/%2e%2e/outside.txt')).status, 403);
+  assert.equal((await rawLoopbackGet(server.address().port, '/nested/%2e%2e/.env')).status, 403);
 
   const health = await fetch(`${base}/api/health`, { headers: { 'X-Forwarded-Proto': 'https' } });
   assert.equal(health.status, 200);
@@ -1862,7 +2390,7 @@ test('persistent SQLite contents survive a complete process exit and a fresh pro
   `);
   assert.deepEqual(JSON.parse(output), {
     user: { id: 'restart-user', email: 'restart@example.test', pseudonym: 'Restart survivor' },
-    schemaVersion: 6,
+    schemaVersion: 8,
   });
   assert.equal(statSync(databasePath).mode & 0o777, 0o600);
 });
@@ -1875,14 +2403,8 @@ test('production process bootstraps the first admin securely, serves protected r
   mkdirSync(staticDirectory, { recursive: true });
   writeFileSync(path.join(staticDirectory, 'index.html'), '<!doctype html><html><title>Production runtime test</title></html>');
 
-  const probe = createTcpServer();
-  await new Promise((resolve, reject) => probe.listen(0, '127.0.0.1', (error) => error ? reject(error) : resolve()));
-  const port = probe.address().port;
-  await new Promise((resolve, reject) => probe.close((error) => error ? reject(error) : resolve()));
   const environment = {
-    ...process.env,
     NODE_ENV: 'production',
-    PORT: String(port),
     TAKECASH_DATABASE_PATH: databasePath,
     TAKECASH_BACKUP_DIR: backupDirectory,
     TAKECASH_BACKUP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
@@ -1914,8 +2436,22 @@ test('production process bootstraps the first admin securely, serves protected r
     rmSync(root, { recursive: true, force: true });
   });
 
+  const appRoot = process.cwd();
+  const rejectedProductionCli = spawnSync(process.execPath, [path.join(appRoot, 'server/api.mjs')], {
+    cwd: root,
+    env: { ...environment, TAKECASH_API_HOST: '127.0.0.1' },
+    encoding: 'utf8',
+    timeout: 10_000,
+  });
+  const cliOutput = `${rejectedProductionCli.stdout ?? ''}\n${rejectedProductionCli.stderr ?? ''}`;
+  assert.notEqual(rejectedProductionCli.status, 0, 'the normal production CLI must reject a loopback host override');
+  assert.match(cliOutput, /Production TAKECASH_API_HOST must be 0\.0\.0\.0/);
+  assert.doesNotMatch(cliOutput, /TAKECASH API listening/, 'rejected production startup must not create any listener');
+
   const start = () => {
-    const child = spawn(process.execPath, ['server/api.mjs'], { cwd: process.cwd(), env: environment, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [path.join(appRoot, 'server/test/support/production-api-runtime.mjs')], {
+      cwd: root, env: environment, stdio: ['ignore', 'pipe', 'pipe'],
+    });
     const state = { child, output: '', waiters: new Set() };
     const collect = (chunk) => {
       state.output += chunk.toString();
@@ -1943,6 +2479,12 @@ test('production process bootstraps the first admin securely, serves protected r
         child.once('exit', onExit);
       });
     };
+    state.waitForReady = async (timeoutMs = 10_000) => {
+      await state.waitFor('TAKECASH_TEST_READY ', timeoutMs);
+      const line = state.output.split(/\r?\n/).find((entry) => entry.startsWith('TAKECASH_TEST_READY '));
+      assert.ok(line, 'test child must publish its actual bound address');
+      return JSON.parse(line.slice('TAKECASH_TEST_READY '.length));
+    };
     return state;
   };
   const stop = async (state) => {
@@ -1959,9 +2501,13 @@ test('production process bootstraps the first admin securely, serves protected r
     'X-Forwarded-Host': 'takecash.example.test',
     'X-Forwarded-Proto': 'https',
   };
-  const base = `http://127.0.0.1:${port}`;
   running = start();
-  await running.waitFor('TAKECASH API listening');
+  const boundAddress = await running.waitForReady();
+  assert.equal(boundAddress.address, '127.0.0.1', 'the isolated production process must never bind a public interface');
+  assert.equal(boundAddress.family, 'IPv4');
+  assert.ok(boundAddress.port > 0, 'the OS-assigned ephemeral port must be reported to the test');
+  assert.ok(running.output.includes(`TAKECASH API listening on 127.0.0.1:${boundAddress.port}`));
+  const base = `http://127.0.0.1:${boundAddress.port}`;
   const healthBefore = await fetch(`${base}/api/health`);
   assert.equal(healthBefore.status, 200);
   assert.equal((await healthBefore.json()).status, 'ok');
@@ -1974,8 +2520,8 @@ test('production process bootstraps the first admin securely, serves protected r
   assert.equal((await blocked.json()).error, 'registration_disabled');
 
   const adminPassword = 'One-time production bootstrap password 8526';
-  const bootstrapOutput = execFileSync(process.execPath, ['server/create-admin.mjs'], {
-    cwd: process.cwd(),
+  const bootstrapOutput = execFileSync(process.execPath, [path.join(process.cwd(), 'server/create-admin.mjs')], {
+    cwd: root,
     env: { ...environment, TAKECASH_ADMIN_EMAIL: 'first-admin@example.test', TAKECASH_ADMIN_PASSWORD: adminPassword },
     encoding: 'utf8',
   });
@@ -2014,13 +2560,17 @@ test('production process bootstraps the first admin securely, serves protected r
   await stop(running);
 
   running = start();
-  await running.waitFor('TAKECASH API listening');
-  const healthAfter = await fetch(`${base}/api/health`);
+  const restartedAddress = await running.waitForReady();
+  assert.equal(restartedAddress.address, '127.0.0.1', 'restart must remain bound to loopback only');
+  assert.equal(restartedAddress.family, 'IPv4');
+  assert.ok(restartedAddress.port > 0);
+  const baseAfterRestart = `http://127.0.0.1:${restartedAddress.port}`;
+  const healthAfter = await fetch(`${baseAfterRestart}/api/health`);
   assert.equal(healthAfter.status, 200);
-  const sessionAfterRestart = await fetch(`${base}/api/auth/me`, { headers: { Cookie: sessionCookie } });
+  const sessionAfterRestart = await fetch(`${baseAfterRestart}/api/auth/me`, { headers: { Cookie: sessionCookie } });
   assert.equal(sessionAfterRestart.status, 200);
   assert.equal((await sessionAfterRestart.json()).user.email, 'first-admin@example.test');
-  assert.equal((await fetch(`${base}/api/admin/overview`, { headers: { Cookie: sessionCookie } })).status, 200);
+  assert.equal((await fetch(`${baseAfterRestart}/api/admin/overview`, { headers: { Cookie: sessionCookie } })).status, 200);
   await running.waitFor('Encrypted SQLite backup completed');
   assert.equal(readdirSync(backupDirectory).filter((file) => file.endsWith('.sqlite.aesgcm')).length >= 2, true);
   await stop(running);

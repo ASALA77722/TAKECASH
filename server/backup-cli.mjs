@@ -2,6 +2,7 @@ import path from 'node:path';
 import { createEncryptedBackup, decodeBackupEncryptionKey, restoreEncryptedBackup } from './backup.mjs';
 import { closeDatabase, openDatabase } from './db.mjs';
 import { validateProductionConfig } from './production-config.mjs';
+import { isPathWithin, resolvePathWithExistingAncestor } from './path-safety.mjs';
 
 async function main() {
   const [command, ...args] = process.argv.slice(2);
@@ -16,6 +17,7 @@ async function main() {
     try {
       const result = await createEncryptedBackup(database, {
         backupDirectory,
+        staticDirectory: config?.staticDirectory ?? null,
         encryptionKey,
         retentionCount: config?.backupRetentionCount ?? Number(process.env.TAKECASH_BACKUP_RETENTION_COUNT ?? 14),
       });
@@ -31,10 +33,15 @@ async function main() {
     if (!backupPath || !targetPath || extra.length || !path.isAbsolute(backupPath) || !path.isAbsolute(targetPath)) {
       throw new Error('Usage: npm run backup:restore -- /absolute/path/to/backup.sqlite.aesgcm /absolute/path/to/new-restore.sqlite');
     }
-    if (config && path.resolve(targetPath) === config.databasePath) {
-      throw new Error('Restore to a new file first; the CLI will never replace the production database in place.');
+    if (config) {
+      const resolvedTarget = resolvePathWithExistingAncestor(targetPath, 'Restore target').path;
+      if (resolvedTarget === config.databasePath || isPathWithin(config.staticDirectory, resolvedTarget)) {
+        throw new Error('Restore to a new private file outside the production database and public dist; the CLI will never replace either.');
+      }
     }
-    const result = await restoreEncryptedBackup({ backupPath, targetPath, encryptionKey });
+    const result = await restoreEncryptedBackup({
+      backupPath, targetPath, encryptionKey, staticDirectory: config?.staticDirectory ?? null,
+    });
     console.log(`Backup restored to new file: ${result.path} (schema v${result.schemaVersion}).`);
     console.log('The existing database was not overwritten. Stop the service and follow the documented swap procedure only after verifying the restored copy.');
     return;

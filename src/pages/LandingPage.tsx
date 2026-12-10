@@ -27,6 +27,8 @@ const principles = [
 ];
 
 export function LandingPage() {
+  const syntheticPreview = import.meta.env.VITE_SYNTHETIC_PREVIEW === 'true';
+
   return (
     <div className="marketing-page">
       <header className="public-header">
@@ -34,10 +36,11 @@ export function LandingPage() {
           <Logo />
           <nav className="public-nav-links" aria-label="Navigation principale">
             <a href="#fonctionnement">Comment ça marche</a>
+            <a href="#cycle">Règles du cycle</a>
             <a href="#transparence">Notre engagement</a>
             <a href="#partenaires">Intégration vidéo</a>
           </nav>
-          <div className="public-header__actions"><ThemeToggle /><Link className="account-header-login" to="/compte?mode=login">Connexion</Link><Link className="button button--dark button--small" to="/app">Explorer l’aperçu <ArrowUpRight size={15} /></Link></div>
+          <div className="public-header__actions"><ThemeToggle />{!syntheticPreview && <Link className="account-header-login" to="/compte?mode=login">Connexion</Link>}<Link className="button button--dark button--small" to="/app">Explorer l’aperçu <ArrowUpRight size={15} /></Link></div>
         </div>
       </header>
 
@@ -63,7 +66,7 @@ export function LandingPage() {
               <div className="mock-wallet__header"><div className="mock-wallet__brand"><span className="mock-wallet__mark"><Trophy size={18} /></span><span>TAKECASH</span></div><span className="mock-wallet__menu" aria-hidden="true">•••</span></div>
               <div className="mock-wallet__label">CLASSEMENT VIDÉO</div>
               <div className="mock-wallet__amount">— <span></span></div>
-              <div className="mock-wallet__state"><span className="mock-wallet__state-dot" /> Aucun cycle ouvert</div>
+              <div className="mock-wallet__state"><span className="mock-wallet__state-dot" /> Aucun cycle réel ouvert</div>
               <div className="mock-wallet__divider" />
               <div className="mock-wallet__footer"><div><small>OBJECTIF PRÉVU</small><strong>1,5 M</strong></div><div><small>FOURNISSEUR</small><strong>0 connecté</strong></div><span className="mock-wallet__arrow"><ArrowUpRight size={17} /></span></div>
             </div>
@@ -75,7 +78,7 @@ export function LandingPage() {
         <section className="value-strip content-wrap" aria-label="Principes TAKECASH">
           <div className="value-strip__lead"><span className="value-strip__mark"><Sparkles size={17} /></span><span>Une expérience pensée autour de la confiance.</span></div>
           <div className="value-strip__item"><span className="value-check">✓</span> Conditions visibles</div>
-          <div className="value-strip__item"><span className="value-check">✓</span> Récompenses confirmées</div>
+          <div className="value-strip__item"><span className="value-check">✓</span> Barème indicatif, non garanti</div>
           <div className="value-strip__item"><span className="value-check">✓</span> Aucun paiement simulé</div>
         </section>
 
@@ -90,6 +93,19 @@ export function LandingPage() {
             </div>
             <div className="steps-disclaimer"><span className="steps-disclaimer__asterisk">*</span> Aucun gain n’est garanti. Le montant indicatif ne peut être annoncé qu’après financement vérifié et décision humaine.</div>
           </div>
+        </section>
+
+        <section className="cycle-brief content-wrap" id="cycle" aria-labelledby="cycle-brief-title">
+          <div className="cycle-brief__heading">
+            <div><div className="section-kicker"><span /> RÈGLES PRÉVUES · NON ACTIVÉES</div><h2 id="cycle-brief-title">Un cycle, trois repères.</h2></div>
+            <p>Les chiffres ci-dessous décrivent le modèle paramétré, pas une activité en cours ni un financement acquis.</p>
+          </div>
+          <div className="cycle-brief__grid">
+            <article className="cycle-brief__card cycle-brief__card--goal"><span className="cycle-brief__number">01</span><span className="cycle-brief__label">OBJECTIF PAR CYCLE</span><strong>1 500 000</strong><p>Publicités vidéo terminées et validées côté serveur.</p></article>
+            <article className="cycle-brief__card"><span className="cycle-brief__number">02</span><span className="cycle-brief__label">GAGNANTS PRÉVUS</span><strong>100</strong><p>Les 100 participants distincts admissibles les mieux classés. Avec moins de 100 participants admissibles, aucun résultat final n’est produit.</p></article>
+            <article className="cycle-brief__card cycle-brief__card--budget"><span className="cycle-brief__number">03</span><span className="cycle-brief__label">ENVELOPPE INDICATIVE</span><strong>3 465 €</strong><p>Total du barème, non financé et non dû à ce stade.</p></article>
+          </div>
+          <div className="cycle-brief__gate" role="note"><span className="cycle-brief__gate-icon"><LockKeyhole size={17} /></span><p><strong>Pas de cycle sans financement intégral.</strong> Les fonds doivent être disponibles, vérifiés et réservés avant l’ouverture. Aucun financement réel n’est vérifié aujourd’hui : aucune récompense n’est disponible et aucun paiement n’est activé. Le barème reste indicatif; toute attribution dépendra de la clôture et des contrôles.</p><span className="cycle-brief__status">AUCUN CYCLE RÉEL ACTIF</span></div>
         </section>
 
         <section className="promise-section content-wrap" id="transparence">
@@ -127,7 +143,7 @@ export function LandingPage() {
       </main>
 
       <footer className="public-footer content-wrap">
-        <div className="public-footer__top"><div><Logo /><p>Publicités vidéo, classement, transparence.</p></div><div className="public-footer__links"><a href="#fonctionnement">Fonctionnement</a><a href="#transparence">Transparence</a><Link to="/app/assistance">Aide</Link><Link to="/admin">Aperçu administration</Link></div><div className="footer-social"><span>PARIS · FRANCE</span><span>ÉDITION PRÉ-LANCEMENT</span></div></div>
+        <div className="public-footer__top"><div><Logo /><p>Publicités vidéo, classement, transparence.</p></div><div className="public-footer__links"><a href="#fonctionnement">Fonctionnement</a><a href="#transparence">Transparence</a><Link to="/confidentialite">Confidentialité</Link><Link to="/app/assistance">Aide</Link>{!syntheticPreview && <Link to="/admin">Aperçu administration</Link>}</div><div className="footer-social"><span>PROTOTYPE EN COURS</span><span>OPÉRATIONS NON ACTIVÉES</span></div></div>
         <div className="public-footer__bottom"><span>© 2026 TAKECASH · Tous droits réservés.</span><span>Prototype de pré-lancement · offres, comptes et paiements réels non activés.</span><span className="footer-legal-note">Documents juridiques à valider avant ouverture.</span></div>
       </footer>
     </div>

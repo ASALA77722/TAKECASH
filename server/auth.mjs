@@ -1,12 +1,14 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   ADMIN_IDLE_TIMEOUT_MS,
+  CURRENT_PASSWORD_SCRYPT_PROFILE,
   createId,
   createSessionToken,
   hashPassword,
   hashSessionToken,
   normalizeEmail,
   nowIso,
+  rehashVerifiedPassword,
   sessionExpiry,
   verifyPassword,
   validatePassword,
@@ -34,6 +36,24 @@ function publicUser(row) {
     emailVerifiedAt: row.email_verified_at ?? null,
     emailVerificationRequired: Boolean(row.email_verification_required),
   };
+}
+
+async function rehashLegacyPasswordAfterLogin(database, user, password) {
+  if (user.password_n === CURRENT_PASSWORD_SCRYPT_PROFILE.n
+    && user.password_r === CURRENT_PASSWORD_SCRYPT_PROFILE.r
+    && user.password_p === CURRENT_PASSWORD_SCRYPT_PROFILE.p) return;
+  const upgraded = await rehashVerifiedPassword(password);
+  const oldSalt = Buffer.from(user.password_salt);
+  const oldHash = Buffer.from(user.password_hash);
+  database.prepare(`
+    UPDATE users
+    SET password_salt = ?, password_hash = ?, password_n = ?, password_r = ?, password_p = ?, updated_at = ?
+    WHERE id = ? AND password_salt = ? AND password_hash = ?
+      AND password_n = ? AND password_r = ? AND password_p = ?
+  `).run(
+    upgraded.salt, upgraded.hash, upgraded.n, upgraded.r, upgraded.p, new Date().toISOString(),
+    user.id, oldSalt, oldHash, user.password_n, user.password_r, user.password_p,
+  );
 }
 
 export async function registerMember(database, { email: rawEmail, password, pseudonym = null, requestId }) {
@@ -94,6 +114,7 @@ export async function verifyLoginCredentials(database, { email: rawEmail, passwo
   if (user.role !== 'admin' && user.email_verification_required && !user.email_verified_at) {
     throw new AuthError('Vérifie ton adresse e-mail avant de te connecter.', 403, 'email_verification_required');
   }
+  await rehashLegacyPasswordAfterLogin(database, user, password);
   return publicUser(user);
 }
 
@@ -235,6 +256,22 @@ function hashSecurityToken(purpose, token) {
   return createHash('sha256').update(`takecash-account-token-v1:${purpose}:${token}`, 'utf8').digest('hex');
 }
 
+export function hashAccountSecurityToken(purpose, token) {
+  if (!['email_verification', 'password_recovery'].includes(purpose)
+    || typeof token !== 'string' || token.length < 40 || token.length > 100) return null;
+  return hashSecurityToken(purpose, token);
+}
+
+export function revokeAccountSecurityTokenByHash(database, { userId, purpose, tokenHash, now = Date.now() }) {
+  if (!['email_verification', 'password_recovery'].includes(purpose)
+    || typeof tokenHash !== 'string' || !/^[a-f0-9]{64}$/i.test(tokenHash)) return false;
+  const timestamp = new Date(now).toISOString();
+  return database.prepare(`
+    UPDATE auth_security_tokens SET consumed_at = ?
+    WHERE user_id = ? AND purpose = ? AND token_hash = ? AND consumed_at IS NULL
+  `).run(timestamp, userId, purpose, tokenHash).changes === 1;
+}
+
 export function issueAccountSecurityToken(database, { userId, purpose, now = Date.now(), ttlMs }) {
   if (!['email_verification', 'password_recovery'].includes(purpose)) throw new TypeError('Invalid account token purpose.');
   if (!Number.isSafeInteger(now) || !Number.isSafeInteger(ttlMs) || ttlMs < 1) throw new TypeError('Invalid account token lifetime.');
@@ -257,16 +294,13 @@ export function issueAccountSecurityToken(database, { userId, purpose, now = Dat
 }
 
 export function revokeAccountSecurityToken(database, { userId, purpose, token, now = Date.now() }) {
-  if (!['email_verification', 'password_recovery'].includes(purpose)
-    || typeof token !== 'string' || token.length < 40 || token.length > 100) return false;
-  const timestamp = new Date(now).toISOString();
-  return database.prepare(`
-    UPDATE auth_security_tokens SET consumed_at = ?
-    WHERE user_id = ? AND purpose = ? AND token_hash = ? AND consumed_at IS NULL
-  `).run(timestamp, userId, purpose, hashSecurityToken(purpose, token)).changes === 1;
+  const tokenHash = hashAccountSecurityToken(purpose, token);
+  if (!tokenHash) return false;
+  return revokeAccountSecurityTokenByHash(database, { userId, purpose, tokenHash, now });
 }
 
-function hashEmailChangeToken(token) {
+export function hashEmailChangeToken(token) {
+  if (typeof token !== 'string' || token.length < 40 || token.length > 100) return null;
   return createHash('sha256').update(`takecash-email-change-v1:${token}`, 'utf8').digest('hex');
 }
 
@@ -327,12 +361,18 @@ export async function issueEmailChangeToken(database, {
   return { userId, currentEmail: user.email, newEmail, token, expiresAt };
 }
 
-export function revokeEmailChangeToken(database, { userId, token, now = Date.now() }) {
-  if (typeof token !== 'string' || token.length < 40 || token.length > 100) return false;
+export function revokeEmailChangeTokenByHash(database, { userId, tokenHash, now = Date.now() }) {
+  if (typeof tokenHash !== 'string' || !/^[a-f0-9]{64}$/i.test(tokenHash)) return false;
   return database.prepare(`
     UPDATE auth_email_change_tokens SET consumed_at = ?
     WHERE user_id = ? AND token_hash = ? AND consumed_at IS NULL
-  `).run(new Date(now).toISOString(), userId, hashEmailChangeToken(token)).changes === 1;
+  `).run(new Date(now).toISOString(), userId, tokenHash).changes === 1;
+}
+
+export function revokeEmailChangeToken(database, { userId, token, now = Date.now() }) {
+  const tokenHash = hashEmailChangeToken(token);
+  if (!tokenHash) return false;
+  return revokeEmailChangeTokenByHash(database, { userId, tokenHash, now });
 }
 
 export function completeEmailChange(database, token, { now = Date.now(), requestId }) {

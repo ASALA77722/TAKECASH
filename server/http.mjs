@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { createReadStream, realpathSync, statSync } from 'node:fs';
+import { constants as fsConstants, createReadStream, fstatSync, openSync, readSync, realpathSync, statSync, closeSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
 import path from 'node:path';
@@ -12,11 +12,15 @@ import {
   completePasswordRecovery,
   createAuthenticatedSession,
   getSession,
+  hashAccountSecurityToken,
+  hashEmailChangeToken,
   issueAccountSecurityToken,
   issueEmailChangeToken,
   logoutSession,
   revokeAccountSecurityToken,
+  revokeAccountSecurityTokenByHash,
   revokeEmailChangeToken,
+  revokeEmailChangeTokenByHash,
   registerMember,
   verifyEmailAddress,
   verifyLoginCredentials,
@@ -38,16 +42,39 @@ import {
 } from './admin-mfa.mjs';
 import { getAdminUsers } from './admin-service.mjs';
 import { appendAudit, latestAuditEntries } from './audit.mjs';
-import { appendSecurityEvent, consumePersistentRateLimit, keyedFingerprint, latestSecurityEvents } from './security-controls.mjs';
+import {
+  appendSecurityEvent,
+  checkPersistentRateLimit,
+  clearPersistentLoginFailures,
+  clearPersistentRateLimit,
+  consumePersistentRateLimit,
+  keyedFingerprint,
+  latestSecurityEvents,
+  recordPersistentLoginFailure,
+} from './security-controls.mjs';
 import { readEmailExpirationConfig } from './email/expiry.mjs';
-import { createSecurityEmailService } from './email/service.mjs';
+import { createSecurityEmailService, parseEmailSendTimeoutMs } from './email/service.mjs';
+import {
+  completeAccountDeletionRequest,
+  createAccountDeletionRequest,
+  exportOwnAccountData,
+  getAdminDeletionRequests,
+  getOwnDeletionRequests,
+  reviewAccountDeletionRequest,
+  withdrawAccountDeletionRequest,
+} from './privacy-service.mjs';
+import { isPathWithin, resolvePathWithExistingAncestor } from './path-safety.mjs';
+import { challengePrivateDemoAccess, createPrivateDemoAccess, isPrivateDemoAuthorized } from './private-demo-access.mjs';
+import { getSyntheticPreviewLeaderboard } from './synthetic-preview.mjs';
 import {
   addFinancialEvidenceRevision,
   addFundingPoolEvidenceRevision,
   createFinancialReconciliation,
   createFundingPoolReconciliation,
+  createFinancialReceiptReversal,
   fundCycleRewards,
   getAdminFinancialOverview,
+  reviewFinancialReceiptReversal,
   reviewFinancialReconciliation,
   reviewFundingPoolReconciliation,
 } from './financial-service.mjs';
@@ -68,6 +95,9 @@ import {
 
 const MAX_BODY_BYTES = 16 * 1024;
 const API_PREFIX = '/api';
+const ADMIN_MFA_LOGIN_ATTEMPT_LIMIT = 5;
+const ADMIN_MFA_LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const ADMIN_MFA_FRESHNESS_WINDOW_MS = 5 * 60 * 1000;
 const EMAIL_ENUMERATION_ROUTES = new Set([
   '/auth/email-verification/request', '/auth/recovery/request',
 ]);
@@ -107,6 +137,21 @@ const STATIC_MIME_TYPES = new Map([
   ['.woff', 'font/woff'], ['.woff2', 'font/woff2'], ['.ttf', 'font/ttf'], ['.otf', 'font/otf'],
   ['.json', 'application/json; charset=utf-8'], ['.txt', 'text/plain; charset=utf-8'],
 ]);
+const PRIVATE_STATIC_EXTENSIONS = new Set([
+  '.pem', '.key', '.p8', '.p12', '.pfx', '.crt', '.cer', '.der', '.jks', '.keystore',
+  '.sqlite', '.sqlite3', '.db', '.wal', '.shm', '.aesgcm', '.gcm', '.enc', '.part', '.backup',
+  '.conf', '.ini', '.yaml', '.yml', '.toml', '.properties', '.secret',
+]);
+const PRIVATE_STATIC_NAME_PART = /(?:^|[-_.])(?:env|credentials?|secrets?|private(?:[-_]?key)?|config|settings|database)(?:$|[-_.])/i;
+
+function isPrivateStaticPath(requestedPath) {
+  return requestedPath.split('/').filter(Boolean).some((segment) => {
+    const normalized = segment.toLowerCase();
+    return normalized.startsWith('.')
+      || PRIVATE_STATIC_EXTENSIONS.has(path.extname(normalized))
+      || PRIVATE_STATIC_NAME_PART.test(normalized);
+  });
+}
 
 function staticSecurityHeaders(res, req, env) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -132,16 +177,59 @@ function resolveStaticFile(root, requestedPath) {
   }
   const resolvedRoot = realpathSync(root);
   const resolvedFile = realpathSync(candidate);
-  if (resolvedFile !== resolvedRoot && !resolvedFile.startsWith(`${resolvedRoot}${path.sep}`)) {
+  if (!isPathWithin(resolvedRoot, resolvedFile)) {
     const error = new Error('Static symlink escapes its root.');
     error.code = 'PATH_REJECTED';
     throw error;
   }
   fileStat = statSync(resolvedFile);
-  return { candidate: resolvedFile, fileStat };
+  return { candidate: resolvedFile, fileStat, resolvedRoot };
 }
 
-async function serveStatic(req, res, pathname, staticRoot, env) {
+function openStaticFileSafely(file, backupDirectory) {
+  let backupRoot = null;
+  if (backupDirectory) {
+    backupRoot = resolvePathWithExistingAncestor(backupDirectory, 'TAKECASH_BACKUP_DIR').path;
+    if (isPathWithin(backupRoot, file.candidate)) return { blocked: true };
+  }
+
+  const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
+  const descriptor = openSync(file.candidate, flags);
+  try {
+    const openedStat = fstatSync(descriptor);
+    const currentRealPath = realpathSync(file.candidate);
+    const currentStat = statSync(currentRealPath);
+    if (!openedStat.isFile()
+      || !isPathWithin(file.resolvedRoot, currentRealPath)
+      || openedStat.dev !== file.fileStat.dev
+      || openedStat.ino !== file.fileStat.ino
+      || openedStat.dev !== currentStat.dev
+      || openedStat.ino !== currentStat.ino) {
+      const error = new Error('Static file changed while it was being resolved.');
+      error.code = 'PATH_REJECTED';
+      throw error;
+    }
+    if (backupRoot && isPathWithin(backupRoot, currentRealPath)) {
+      closeSync(descriptor);
+      return { blocked: true };
+    }
+
+    const header = Buffer.alloc(MAGIC_BACKUP_HEADER.length);
+    const bytesRead = readSync(descriptor, header, 0, header.length, 0);
+    if (bytesRead === header.length && header.equals(MAGIC_BACKUP_HEADER)) {
+      closeSync(descriptor);
+      return { blocked: true };
+    }
+    return { descriptor, blocked: false };
+  } catch (error) {
+    closeSync(descriptor);
+    throw error;
+  }
+}
+
+const MAGIC_BACKUP_HEADER = Buffer.from('TCBACK01', 'ascii');
+
+async function serveStatic(req, res, pathname, staticRoot, env, backupDirectory = null) {
   staticSecurityHeaders(res, req, env);
   if (!['GET', 'HEAD'].includes(req.method ?? 'GET')) {
     res.setHeader('Allow', 'GET, HEAD');
@@ -156,6 +244,16 @@ async function serveStatic(req, res, pathname, staticRoot, env) {
   }
   if (decodedPath.includes(String.fromCharCode(0)) || decodedPath.includes('\\')) {
     json(res, 400, { error: 'invalid_path' });
+    return;
+  }
+  if (decodedPath.split('/').some((segment) => segment === '.' || segment === '..')) {
+    json(res, 403, { error: 'path_rejected' });
+    return;
+  }
+  // All dotfiles, secrets, key material, local databases and private config
+  // names are intentionally unavailable over HTTP, including .env.example.
+  if (isPrivateStaticPath(decodedPath)) {
+    json(res, 404, { error: 'not_found' });
     return;
   }
 
@@ -177,7 +275,28 @@ async function serveStatic(req, res, pathname, staticRoot, env) {
       return;
     }
   }
+  const resolvedRelativePath = path.relative(root, file.candidate).split(path.sep).join('/');
+  if (isPrivateStaticPath(resolvedRelativePath)) {
+    json(res, 404, { error: 'not_found' });
+    return;
+  }
   if (!file.fileStat.isFile()) {
+    json(res, 404, { error: 'not_found' });
+    return;
+  }
+
+  let opened;
+  try {
+    opened = openStaticFileSafely(file, backupDirectory);
+  } catch (error) {
+    if (error?.code === 'PATH_REJECTED' || error?.code === 'ELOOP') {
+      json(res, 403, { error: 'path_rejected' });
+      return;
+    }
+    json(res, error?.code === 'ENOENT' ? 404 : 500, { error: error?.code === 'ENOENT' ? 'not_found' : 'file_unavailable' });
+    return;
+  }
+  if (opened.blocked) {
     json(res, 404, { error: 'not_found' });
     return;
   }
@@ -187,8 +306,8 @@ async function serveStatic(req, res, pathname, staticRoot, env) {
   res.setHeader('Content-Length', String(file.fileStat.size));
   res.setHeader('Cache-Control', extension === '.html' ? 'no-cache' : (decodedPath.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600'));
   res.writeHead(200);
-  if (req.method === 'HEAD') { res.end(); return; }
-  await pipeline(createReadStream(file.candidate), res);
+  if (req.method === 'HEAD') { closeSync(opened.descriptor); res.end(); return; }
+  await pipeline(createReadStream(file.candidate, { fd: opened.descriptor, autoClose: true }), res);
 }
 
 function parseCookies(header = '') {
@@ -288,27 +407,6 @@ function requireSameOrigin(req, allowedOrigins, env) {
   }
 }
 
-function createRateLimiter({ windowMs, limit, maxKeys = 10_000, now = Date.now }) {
-  const entries = new Map();
-  return (key) => {
-    const timestamp = now();
-    let entry = entries.get(key);
-    if (!entry || timestamp >= entry.resetAt) {
-      entry = { count: 0, resetAt: timestamp + windowMs };
-      entries.delete(key);
-      entries.set(key, entry);
-    }
-    entry.count += 1;
-    if (entries.size > maxKeys) {
-      for (const [storedKey, storedEntry] of entries) {
-        if (timestamp >= storedEntry.resetAt || entries.size > maxKeys) entries.delete(storedKey);
-        if (entries.size <= maxKeys) break;
-      }
-    }
-    return { allowed: entry.count <= limit, retryAfterSeconds: Math.max(1, Math.ceil((entry.resetAt - timestamp) / 1000)) };
-  };
-}
-
 function parseRequestKey(req, secret, env) {
   let source = req.socket.remoteAddress ?? 'unknown';
   if (env.TAKECASH_TRUST_PROXY === 'true' && typeof req.headers['x-forwarded-for'] === 'string') {
@@ -367,7 +465,11 @@ function adminMfaFresh(database, session, now = Date.now()) {
     SELECT last_mfa_verified_at AS verifiedAt
     FROM auth_sessions WHERE id = ? AND user_id = ? AND revoked_at IS NULL
   `).get(session.sessionId, session.user.id);
-  return Boolean(row?.verifiedAt && now - Date.parse(row.verifiedAt) <= 5 * 60 * 1000);
+  if (typeof row?.verifiedAt !== 'string' || row.verifiedAt.length === 0 || !Number.isFinite(now)) return false;
+  const verifiedAt = Date.parse(row.verifiedAt);
+  if (!Number.isFinite(verifiedAt)) return false;
+  const age = now - verifiedAt;
+  return age >= 0 && age <= ADMIN_MFA_FRESHNESS_WINDOW_MS;
 }
 
 function recordSuccessfulLogin(database, { userId, sourceHash, userAgentHash, requestId, now }) {
@@ -390,6 +492,31 @@ function recordSuccessfulLogin(database, { userId, sourceHash, userAgentHash, re
   return newSource;
 }
 
+// Late delivery callbacks retain only token digests, never the bearer values.
+function accountTokenDeliveryFailureHandler({
+  database, userId, purpose, tokenHash, now, sourceHash, userAgentHash, requestId,
+}) {
+  return () => {
+    revokeAccountSecurityTokenByHash(database, { userId, purpose, tokenHash, now: now() });
+    appendSecurityEvent(database, {
+      actorUserId: userId, eventType: `auth.${purpose}_delivery_failed`,
+      severity: 'warning', sourceHash, userAgentHash, requestId, now: now(),
+    });
+  };
+}
+
+function emailChangeTokenDeliveryFailureHandler({
+  database, userId, tokenHash, now, sourceHash, userAgentHash, requestId,
+}) {
+  return () => {
+    revokeEmailChangeTokenByHash(database, { userId, tokenHash, now: now() });
+    appendSecurityEvent(database, {
+      actorUserId: userId, eventType: 'auth.email_change_delivery_failed',
+      severity: 'warning', sourceHash, userAgentHash, requestId, now: now(),
+    });
+  };
+}
+
 function rejectUnknownKeys(body, allowedKeys) {
   const allowed = new Set(allowedKeys);
   if (Object.keys(body).some((key) => !allowed.has(key))) {
@@ -410,6 +537,7 @@ function mapServiceError(error) {
     FINALIZATION_SNAPSHOT_MISSING: [409, 'finalization_snapshot_missing'],
     FINALIZATION_SNAPSHOT_INCOMPLETE: [409, 'finalization_snapshot_incomplete'],
     FINALIZATION_ALREADY_APPROVED: [409, 'finalization_already_approved'],
+    FINALIZATION_REVIEWER_HANDLED_DISPUTE: [403, 'finalization_reviewer_handled_dispute'],
     ADMIN_REQUIRED: [403, 'admin_required'],
     EVENT_NOT_FOUND: [404, 'event_not_found'],
     EVENT_ALREADY_CORRECTED: [409, 'event_already_corrected'],
@@ -443,6 +571,23 @@ function mapServiceError(error) {
     PAYOUT_STATE_INVALID: [409, 'payout_state_invalid'],
     FUNDING_INVARIANT_BROKEN: [409, 'funding_invariant_broken'],
     REWARDS_ALREADY_FUNDED: [409, 'rewards_already_funded'],
+    INVALID_REVERSAL_SOURCE: [400, 'invalid_reversal_source'],
+    INVALID_REVERSAL_TYPE: [400, 'invalid_reversal_type'],
+    INVALID_REVERSAL_AMOUNT: [400, 'invalid_reversal_amount'],
+    INVALID_REVERSAL_REFERENCE: [400, 'invalid_reversal_reference'],
+    RECEIPT_NOT_APPROVED: [409, 'receipt_not_approved'],
+    REVERSAL_EXCEEDS_SOURCE: [409, 'reversal_exceeds_source'],
+    REVERSAL_DUPLICATE_REFERENCE: [409, 'reversal_duplicate_reference'],
+    REVERSAL_NOT_FOUND: [404, 'reversal_not_found'],
+    REVERSAL_ALREADY_REVIEWED: [409, 'reversal_already_reviewed'],
+    INVALID_PRIVACY_REQUEST: [400, 'invalid_privacy_request'],
+    PRIVACY_ACCOUNT_NOT_FOUND: [404, 'privacy_account_not_found'],
+    PRIVACY_REQUEST_NOT_ELIGIBLE: [403, 'privacy_request_not_eligible'],
+    DELETION_REQUEST_NOT_FOUND: [404, 'deletion_request_not_found'],
+    DELETION_REQUEST_INVALID_STATE: [409, 'deletion_request_invalid_state'],
+    INVALID_PRIVACY_DECISION: [400, 'invalid_privacy_decision'],
+    PRIVACY_INDEPENDENT_REVIEW_REQUIRED: [403, 'privacy_independent_review_required'],
+    DATA_ERASURE_ACK_REQUIRED: [400, 'data_erasure_ack_required'],
   };
   return map[error?.code] ?? [400, 'invalid_request'];
 }
@@ -451,10 +596,21 @@ export function createApiServer({
   database,
   env = process.env,
   now = Date.now,
+  sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
   staticDirectory = null,
+  backupDirectory = null,
   securityEmailAdapter = null,
   securityEmailLogger = console,
+  securityEmailMaxQueueSize = 100,
+  securityEmailMaxOutstandingSends = 4,
+  privateDemoAccess: configuredPrivateDemoAccess = undefined,
 }) {
+  const privateDemoAccess = configuredPrivateDemoAccess === undefined
+    ? createPrivateDemoAccess(env)
+    : configuredPrivateDemoAccess;
+  if (env.TAKECASH_SYNTHETIC_PREVIEW === 'true' && !privateDemoAccess) {
+    throw new Error('Synthetic leaderboard fixtures require the private-demo access gate.');
+  }
   const allowedOrigins = buildOriginAllowlist(env);
   const rateLimitSecret = env.TAKECASH_RATE_LIMIT_SECRET || randomBytes(32).toString('hex');
   const emailExpiration = readEmailExpirationConfig(env);
@@ -464,8 +620,10 @@ export function createApiServer({
     rateLimitSecret,
     logger: securityEmailLogger,
     now,
+    sendTimeoutMs: parseEmailSendTimeoutMs(env.TAKECASH_EMAIL_SEND_TIMEOUT_MS),
+    maxQueueSize: securityEmailMaxQueueSize,
+    maxOutstandingSends: securityEmailMaxOutstandingSends,
   });
-  const disputeLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, limit: 5, now });
   const rateLimit = (scope, keyHash, limit, windowMs) => consumePersistentRateLimit(database, scope, keyHash, {
     limit, windowMs, now: now(),
   });
@@ -514,6 +672,21 @@ export function createApiServer({
 
     const requestUrl = parseUrl(req.url ?? '/', true);
     const pathname = requestUrl.pathname ?? '/';
+    if (privateDemoAccess && isProduction(env) && requestProtocol(req, env) !== 'https') {
+      const body = Buffer.from('HTTPS requis.');
+      res.writeHead(426, {
+        Upgrade: 'TLS/1.2',
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Content-Length': String(body.length),
+        'Cache-Control': 'no-store',
+      });
+      res.end(body);
+      return;
+    }
+    if (privateDemoAccess && !isPrivateDemoAuthorized(req.headers.authorization, privateDemoAccess)) {
+      challengePrivateDemoAccess(res);
+      return;
+    }
     if (pathname === '/api/health' && req.method === 'GET') {
       try {
         database.prepare('SELECT 1').get();
@@ -525,7 +698,7 @@ export function createApiServer({
     }
     if (!pathname.startsWith(API_PREFIX)) {
       if (staticDirectory) {
-        await serveStatic(req, res, pathname, staticDirectory, env);
+        await serveStatic(req, res, pathname, staticDirectory, env, backupDirectory);
         return;
       }
       json(res, 404, { error: 'not_found' });
@@ -554,6 +727,9 @@ export function createApiServer({
       '/auth/verify-email-change': ['POST'],
       '/auth/recovery/request': ['POST'],
       '/auth/recovery/complete': ['POST'],
+      '/privacy/data-export': ['GET'],
+      '/privacy/deletion-requests': ['GET', 'POST'],
+      '/privacy/deletion-requests/withdraw': ['POST'],
       '/leaderboard/current': ['GET'],
       '/leaderboard/history': ['GET'],
       '/leaderboard/public': ['GET'],
@@ -563,6 +739,9 @@ export function createApiServer({
       '/admin/overview': ['GET'],
       '/admin/users': ['GET'],
       '/admin/security/events': ['GET'],
+      '/admin/privacy/deletion-requests': ['GET'],
+      '/admin/privacy/deletion-requests/review': ['POST'],
+      '/admin/privacy/deletion-requests/complete': ['POST'],
       '/admin/financial/overview': ['GET'],
       '/admin/financial/reconciliations': ['POST'],
       '/admin/financial/reconciliations/evidence': ['POST'],
@@ -570,6 +749,8 @@ export function createApiServer({
       '/admin/financial/funding-pool/reconciliations': ['POST'],
       '/admin/financial/funding-pool/reconciliations/evidence': ['POST'],
       '/admin/financial/funding-pool/reconciliations/review': ['POST'],
+      '/admin/financial/reversals': ['POST'],
+      '/admin/financial/reversals/review': ['POST'],
       '/admin/financial/rewards/fund': ['POST'],
       '/admin/events': ['GET'],
       '/admin/contests/start': ['POST'],
@@ -637,6 +818,31 @@ export function createApiServer({
       json(res, 200, { user: session?.user ?? null });
       return;
     }
+    if (route === '/privacy/data-export') {
+      if (!session) { json(res, 401, { error: 'authentication_required' }); return; }
+      const exportKey = keyedFingerprint(rateLimitSecret, 'privacy-data-export-user', session.user.id);
+      const rate = rateLimit('privacy-data-export', exportKey, 5, 60 * 60 * 1000);
+      if (!rate.allowed) {
+        res.setHeader('Retry-After', String(rate.retryAfterSeconds));
+        json(res, 429, { error: 'rate_limited', message: 'Trop d’exports pour ce compte. Réessaie plus tard.' });
+        return;
+      }
+      const exportData = exportOwnAccountData(database, session.user.id, now());
+      res.setHeader('Content-Disposition', `attachment; filename="takecash-account-export-${new Date(now()).toISOString().slice(0, 10)}.json"`);
+      json(res, 200, exportData);
+      return;
+    }
+    if (route === '/privacy/deletion-requests') {
+      if (!session) { json(res, 401, { error: 'authentication_required' }); return; }
+      if (req.method === 'GET') {
+        json(res, 200, getOwnDeletionRequests(database, session.user.id));
+        return;
+      }
+    }
+    if (route === '/admin/privacy/deletion-requests') {
+      json(res, 200, getAdminDeletionRequests(database, Number(requestUrl.query.limit) || 100));
+      return;
+    }
     if (route === '/auth/sessions') {
       if (!session) { json(res, 401, { error: 'authentication_required' }); return; }
       const rows = database.prepare(`
@@ -697,7 +903,9 @@ export function createApiServer({
       return;
     }
     if (route === '/leaderboard/public') {
-      json(res, 200, getPublicLeaderboard(database));
+      json(res, 200, env.TAKECASH_SYNTHETIC_PREVIEW === 'true'
+        ? getSyntheticPreviewLeaderboard(now())
+        : getPublicLeaderboard(database));
       return;
     }
     if (route === '/leaderboard/current') {
@@ -713,7 +921,7 @@ export function createApiServer({
       return;
     }
     if (route === '/admin/overview') {
-      json(res, 200, getAdminLeaderboardOverview(database));
+      json(res, 200, getAdminLeaderboardOverview(database, now(), session.user.id));
       return;
     }
     if (route === '/admin/users') {
@@ -793,16 +1001,19 @@ export function createApiServer({
     const sourceLimit = route === '/auth/register' ? 5 : route === '/auth/login' ? 20 : 30;
     const sourceWindow = route === '/auth/register' ? 60 * 60 * 1000 : 15 * 60 * 1000;
     const sourceScope = route === '/auth/register' ? 'register-source' : 'auth-source';
-    const attemptScope = route === '/auth/login' ? 'login-identity'
-      : route === '/auth/register' ? 'register-identity'
-        : route.includes('email-verification') || route === '/auth/verify-email' ? 'email-identity' : 'recovery-identity';
+    const attemptScope = route === '/auth/register' ? 'register-identity'
+      : route.includes('email-verification') || route === '/auth/verify-email' ? 'email-identity' : 'recovery-identity';
     const sourceDecision = emailSecurityRoutes.has(route)
       ? rateLimit(sourceScope, sourceHash, sourceLimit, sourceWindow)
       : { allowed: true, remaining: 0, retryAfterSeconds: 0 };
-    const identityDecision = ['/auth/login', '/auth/register', '/auth/email-verification/request', '/auth/recovery/request'].includes(route)
-      ? rateLimit(attemptScope, identityHash,
-        route === '/auth/login' ? 10 : route === '/auth/register' ? 3 : 3,
-        route === '/auth/login' ? 15 * 60 * 1000 : route === '/auth/register' ? 24 * 60 * 60 * 1000 : 60 * 60 * 1000)
+    // Login attempts are limited by source, not by the submitted email. A
+    // third party must not be able to deny service to one account by guessing
+    // its address; only registration and recovery-related flows use identity
+    // counters here.
+    const identityLimitedRoutes = ['/auth/register', '/auth/email-verification/request', '/auth/recovery/request'];
+    const identityDecision = identityLimitedRoutes.includes(route)
+      ? rateLimit(attemptScope, identityHash, 3,
+        route === '/auth/register' ? 24 * 60 * 60 * 1000 : 60 * 60 * 1000)
       : { allowed: true, remaining: 0, retryAfterSeconds: 0 };
     if (!sourceDecision.allowed || !identityDecision.allowed) {
       const retry = Math.max(sourceDecision.retryAfterSeconds, identityDecision.retryAfterSeconds);
@@ -941,15 +1152,11 @@ export function createApiServer({
           token: issued.token,
           expiresAt: issued.expiresAt,
           requestId,
-          onFailure: () => {
-            revokeAccountSecurityToken(database, {
-              userId: user.id, purpose: 'email_verification', token: issued.token, now: now(),
-            });
-            appendSecurityEvent(database, {
-              actorUserId: user.id, eventType: 'auth.email_verification_delivery_failed',
-              severity: 'warning', sourceHash, userAgentHash, requestId, now: now(),
-            });
-          },
+          onFailure: accountTokenDeliveryFailureHandler({
+            database, userId: user.id, purpose: 'email_verification',
+            tokenHash: hashAccountSecurityToken('email_verification', issued.token),
+            now, sourceHash, userAgentHash, requestId,
+          }),
         });
         if (queued.status !== 'queued') {
           revokeAccountSecurityToken(database, {
@@ -977,6 +1184,7 @@ export function createApiServer({
       if (route === '/auth/login') {
         rejectUnknownKeys(body, ['email', 'password', 'code', 'recoveryCode']);
         const user = await verifyLoginCredentials(database, body);
+        clearPersistentLoginFailures(database, sourceHash);
         const timestamp = new Date(now()).toISOString();
         appendSecurityEvent(database, {
           actorUserId: user.id, eventType: 'auth.login_credentials_valid',
@@ -1096,14 +1304,36 @@ export function createApiServer({
           json(res, 401, { error: 'admin_mfa_challenge_invalid' });
           return;
         }
+        const mfaFailureKey = keyedFingerprint(rateLimitSecret, 'admin-mfa-login-failure', challenge.userId);
+        const existingFailures = checkPersistentRateLimit(database, 'admin-mfa-login', mfaFailureKey, {
+          limit: ADMIN_MFA_LOGIN_ATTEMPT_LIMIT,
+          windowMs: ADMIN_MFA_LOGIN_WINDOW_MS,
+          now: now(),
+        });
+        if (!existingFailures.allowed) {
+          res.setHeader('Retry-After', String(existingFailures.retryAfterSeconds));
+          res.setHeader('Set-Cookie', clearedCookie(adminChallengeCookieName(env), secureCookiesEnabled(env, req)));
+          json(res, 429, { error: 'rate_limited', message: 'Trop de vérifications MFA. Réessaie après le délai indiqué.' });
+          return;
+        }
         const mfaKey = decodeMfaEncryptionKey(env.TAKECASH_MFA_ENCRYPTION_KEY);
         const verified = verifyAdminMfa(database, challenge.userId, body, mfaKey, now());
         if (!verified) {
           failAdminMfaChallenge(database, challenge.id, now());
+          const failedAttempts = rateLimit(
+            'admin-mfa-login', mfaFailureKey,
+            ADMIN_MFA_LOGIN_ATTEMPT_LIMIT, ADMIN_MFA_LOGIN_WINDOW_MS,
+          );
           appendSecurityEvent(database, {
             actorUserId: challenge.userId, eventType: 'auth.admin_mfa_failed',
             severity: 'warning', sourceHash, userAgentHash, requestId, now: now(),
           });
+          if (!failedAttempts.allowed) {
+            res.setHeader('Retry-After', String(failedAttempts.retryAfterSeconds));
+            res.setHeader('Set-Cookie', clearedCookie(adminChallengeCookieName(env), secureCookiesEnabled(env, req)));
+            json(res, 429, { error: 'rate_limited', message: 'Trop de vérifications MFA. Réessaie après le délai indiqué.' });
+            return;
+          }
           json(res, 401, { error: 'admin_mfa_code_invalid', message: 'Code de sécurité invalide ou déjà utilisé.' });
           return;
         }
@@ -1114,6 +1344,7 @@ export function createApiServer({
         const result = createAuthenticatedSession(database, {
           userId: challenge.userId, requestId, userAgentHash, mfaVerified: true, now: now(),
         });
+        clearPersistentRateLimit(database, 'admin-mfa-login', mfaFailureKey);
         const newSource = recordSuccessfulLogin(database, {
           userId: challenge.userId, sourceHash, userAgentHash, requestId, now: now(),
         });
@@ -1158,15 +1389,11 @@ export function createApiServer({
                 token: issued.token,
                 expiresAt: issued.expiresAt,
                 requestId,
-                onFailure: () => {
-                  revokeAccountSecurityToken(database, {
-                    userId: user.id, purpose, token: issued.token, now: now(),
-                  });
-                  appendSecurityEvent(database, {
-                    actorUserId: user.id, eventType: `auth.${purpose}_delivery_failed`,
-                    severity: 'warning', sourceHash, userAgentHash, requestId, now: now(),
-                  });
-                },
+                onFailure: accountTokenDeliveryFailureHandler({
+                  database, userId: user.id, purpose,
+                  tokenHash: hashAccountSecurityToken(purpose, issued.token),
+                  now, sourceHash, userAgentHash, requestId,
+                }),
               });
               if (queued.status !== 'queued') {
                 revokeAccountSecurityToken(database, {
@@ -1237,13 +1464,10 @@ export function createApiServer({
           token: change.token,
           expiresAt: change.expiresAt,
           requestId,
-          onFailure: () => {
-            revokeEmailChangeToken(database, { userId: session.user.id, token: change.token, now: now() });
-            appendSecurityEvent(database, {
-              actorUserId: session.user.id, eventType: 'auth.email_change_delivery_failed',
-              severity: 'warning', sourceHash, userAgentHash, requestId, now: now(),
-            });
-          },
+          onFailure: emailChangeTokenDeliveryFailureHandler({
+            database, userId: session.user.id, tokenHash: hashEmailChangeToken(change.token),
+            now, sourceHash, userAgentHash, requestId,
+          }),
         });
         if (queued.status !== 'queued') {
           revokeEmailChangeToken(database, { userId: session.user.id, token: change.token, now: now() });
@@ -1295,7 +1519,8 @@ export function createApiServer({
       }
       if (route === '/leaderboard/disputes') {
         if (!session) { json(res, 401, { error: 'authentication_required' }); return; }
-        const rate = disputeLimiter(session.user.id);
+        const disputeKey = keyedFingerprint(rateLimitSecret, 'contest-dispute-user', session.user.id);
+        const rate = rateLimit('contest-dispute', disputeKey, 5, 60 * 60 * 1000);
         if (!rate.allowed) {
           res.setHeader('Retry-After', String(rate.retryAfterSeconds));
           json(res, 429, { error: 'rate_limited' });
@@ -1303,6 +1528,38 @@ export function createApiServer({
         }
         const result = createDispute(database, { ...body, userId: session.user.id, requestId, now });
         json(res, 201, result);
+        return;
+      }
+      if (route === '/privacy/deletion-requests') {
+        if (!session) { json(res, 401, { error: 'authentication_required' }); return; }
+        rejectUnknownKeys(body, []);
+        const result = createAccountDeletionRequest(database, { userId: session.user.id, requestId, now: now() });
+        json(res, result.created ? 201 : 200, result);
+        return;
+      }
+      if (route === '/privacy/deletion-requests/withdraw') {
+        if (!session) { json(res, 401, { error: 'authentication_required' }); return; }
+        rejectUnknownKeys(body, ['deletionRequestId']);
+        const result = withdrawAccountDeletionRequest(database, {
+          deletionRequestId: body.deletionRequestId, userId: session.user.id, requestId, now: now(),
+        });
+        json(res, 200, result);
+        return;
+      }
+      if (route === '/admin/privacy/deletion-requests/review') {
+        rejectUnknownKeys(body, ['deletionRequestId', 'decision', 'reason']);
+        const result = reviewAccountDeletionRequest(database, {
+          ...body, reviewerUserId: session.user.id, requestId, now: now(),
+        });
+        json(res, 200, result);
+        return;
+      }
+      if (route === '/admin/privacy/deletion-requests/complete') {
+        rejectUnknownKeys(body, ['deletionRequestId', 'acknowledgeRetainedRecords', 'reason']);
+        const result = completeAccountDeletionRequest(database, {
+          ...body, reviewerUserId: session.user.id, requestId, now: now(),
+        });
+        json(res, 200, result);
         return;
       }
       if (route === '/admin/financial/reconciliations') {
@@ -1363,6 +1620,25 @@ export function createApiServer({
         json(res, 200, result);
         return;
       }
+      if (route === '/admin/financial/reversals') {
+        rejectUnknownKeys(body, [
+          'sourceKind', 'reconciliationId', 'reversalType', 'amountCents',
+          'externalReference', 'idempotencyKey', 'reason',
+        ]);
+        const result = createFinancialReceiptReversal(database, {
+          ...body, submittedByUserId: session.user.id, requestId, now: now(),
+        });
+        json(res, result.created ? 201 : 200, result);
+        return;
+      }
+      if (route === '/admin/financial/reversals/review') {
+        rejectUnknownKeys(body, ['reversalId', 'decision', 'reason']);
+        const result = reviewFinancialReceiptReversal(database, {
+          ...body, reviewerUserId: session.user.id, requestId, now: now(),
+        });
+        json(res, 200, result);
+        return;
+      }
       if (route === '/admin/financial/rewards/fund') {
         rejectUnknownKeys(body, ['contestId', 'reason']);
         const result = fundCycleRewards(database, {
@@ -1415,9 +1691,15 @@ export function createApiServer({
       json(res, 404, { error: 'not_found' });
     } catch (error) {
       if (error instanceof AuthError) {
+        let progressiveDelayMs = 0;
         if (route === '/auth/login') {
           const candidate = typeof body?.email === 'string'
             ? database.prepare('SELECT id FROM users WHERE email = ?').get(body.email.trim().toLowerCase()) : null;
+          if (error.code === 'invalid_credentials') {
+            try {
+              progressiveDelayMs = recordPersistentLoginFailure(database, sourceHash, { now: now() }).delayMs;
+            } catch { /* Authentication keeps its safe response if throttle telemetry is unavailable. */ }
+          }
           try {
             appendSecurityEvent(database, {
               actorUserId: candidate?.id ?? null,
@@ -1425,6 +1707,9 @@ export function createApiServer({
               sourceHash, subjectHash: identityHash, userAgentHash, requestId, now: now(),
             });
           } catch { /* Failed auth must not leak request details or hide its safe response. */ }
+        }
+        if (progressiveDelayMs > 0) {
+          try { await sleep(progressiveDelayMs); } catch { /* A response-delay failure must not change the auth result. */ }
         }
         json(res, error.status, { error: error.code, message: error.message });
         return;
@@ -1439,7 +1724,8 @@ export function createApiServer({
         'SCRYPT_QUEUE_FULL', 'NO_CONTEST_ACTIVITY', 'DISPUTE_NOT_OPEN', 'FINALIZATION_NOT_REVIEWABLE',
         'FINALIZATION_NOT_DUE', 'FINALIZATION_HAS_OPEN_DISPUTES',
         'FINALIZATION_INSUFFICIENT_PARTICIPANTS', 'FINALIZATION_SNAPSHOT_MISSING',
-        'FINALIZATION_SNAPSHOT_INCOMPLETE', 'FINALIZATION_ALREADY_APPROVED', 'ADMIN_REQUIRED',
+        'FINALIZATION_SNAPSHOT_INCOMPLETE', 'FINALIZATION_ALREADY_APPROVED',
+        'FINALIZATION_REVIEWER_HANDLED_DISPUTE', 'ADMIN_REQUIRED',
         'INVALID_INPUT', 'CONTEST_NOT_FOUND', 'RECONCILIATION_NOT_FOUND', 'EVIDENCE_NOT_FOUND',
         'EVIDENCE_REVISION_CHANGED', 'PROVIDER_NOT_APPROVED',
         'INVALID_RECONCILIATION_AMOUNT', 'INVALID_RECONCILIATION_REFERENCE', 'INVALID_IDEMPOTENCY_KEY',
@@ -1448,6 +1734,12 @@ export function createApiServer({
         'RECONCILIATION_DUPLICATE_REFERENCE', 'IDEMPOTENCY_CONFLICT', 'CYCLE_NOT_FINALIZED',
         'NO_REWARDS_TO_FUND', 'INSUFFICIENT_VERIFIED_FUNDS', 'PAYMENTS_DISABLED',
         'PAYOUT_STATE_INVALID', 'FUNDING_INVARIANT_BROKEN', 'REWARDS_ALREADY_FUNDED',
+        'INVALID_REVERSAL_SOURCE', 'INVALID_REVERSAL_TYPE', 'INVALID_REVERSAL_AMOUNT',
+        'INVALID_REVERSAL_REFERENCE', 'RECEIPT_NOT_APPROVED', 'REVERSAL_EXCEEDS_SOURCE',
+        'REVERSAL_DUPLICATE_REFERENCE', 'REVERSAL_NOT_FOUND', 'REVERSAL_ALREADY_REVIEWED',
+        'INVALID_PRIVACY_REQUEST', 'PRIVACY_ACCOUNT_NOT_FOUND', 'PRIVACY_REQUEST_NOT_ELIGIBLE',
+        'DELETION_REQUEST_NOT_FOUND', 'DELETION_REQUEST_INVALID_STATE', 'INVALID_PRIVACY_DECISION',
+        'PRIVACY_INDEPENDENT_REVIEW_REQUIRED', 'DATA_ERASURE_ACK_REQUIRED',
       ];
       if (serviceCodes.includes(error?.code)) {
         const [status, code] = mapServiceError(error);

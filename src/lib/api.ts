@@ -21,6 +21,7 @@ export type PublicLeaderboardResponse = {
   current: PublicContest | null;
   rows: PublicRankingRow[];
   history: Array<PublicContest & { rows: PublicRankingRow[] }>;
+  syntheticPreview?: boolean;
 };
 
 export class ApiError extends Error {
