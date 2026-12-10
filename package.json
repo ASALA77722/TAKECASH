@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "vite",
     "dev:arena": "vite --host 0.0.0.0",
+    "dev:cloudflare": "vite --config cloudflare-demo/vite.config.mjs --host 0.0.0.0",
     "start": "node --env-file-if-exists=.env server/api.mjs",
     "start:api": "node --env-file-if-exists=.env server/api.mjs",
     "db:migrate": "node --env-file-if-exists=.env server/migrate.mjs",
@@ -18,9 +19,11 @@
     "backup:create": "node --env-file-if-exists=.env server/backup-cli.mjs create",
     "backup:restore": "node --env-file-if-exists=.env server/backup-cli.mjs restore",
     "build": "tsc -b && vite build",
+    "build:cloudflare": "tsc -b && vite build --config cloudflare-demo/vite.config.mjs",
     "preview": "vite preview",
     "preview:arena": "vite preview --host 0.0.0.0",
-    "test": "vitest run && node --test server/test/*.node.mjs"
+    "test:cloudflare": "node --test cloudflare-demo/test/*.node.mjs",
+    "test": "vitest run && node --test server/test/*.node.mjs cloudflare-demo/test/*.node.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",

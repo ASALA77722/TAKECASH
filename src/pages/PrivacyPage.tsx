@@ -25,17 +25,17 @@ export function PrivacyPage() {
       </header>
 
       <main className="privacy-content content-wrap">
-        <div className="section-kicker"><span /> INFORMATIONS DE CONFIDENTIALITÉ · PRÉ-LANCEMENT</div>
+        <div className="section-kicker"><span /> {syntheticPreview ? 'CONFIDENTIALITÉ · APERÇU PUBLIC' : 'INFORMATIONS DE CONFIDENTIALITÉ · PRÉ-LANCEMENT'}</div>
         <h1>Vie privée et données personnelles</h1>
         <p className="privacy-content__lead">{syntheticPreview
-          ? 'Aperçu privé : les profils, rangs et compteurs TAKECASH affichés sont fictifs; aucun compte membre ni aucune donnée de production ne sont connectés.'
+          ? 'Aperçu public : les profils, rangs et compteurs TAKECASH affichés sont fictifs; aucun compte membre ni aucune donnée de production ne sont connectés.'
           : 'Cette page décrit les traitements visibles dans le code TAKECASH examiné. Elle ne décrit pas une instance hébergée ni des paramètres de production qui n’ont pas été vérifiés.'}</p>
 
         {syntheticPreview && <aside className="privacy-alert" role="note">
           <ShieldCheck size={20} />
           <div>
-            <strong>Accès à la démo et données de test.</strong>
-            <p>Une règle Cloudflare Access doit être activée avant toute publication; son application n’a pas été vérifiée ici. Si un testeur s’authentifie, Access traite une identité réelle. Le Worker vérifie seulement la présence d’Access : il ne lit pas cette identité, ne la renvoie pas et ne la persiste pas. Les journaux et durées de conservation configurés dans Access restent à vérifier.</p>
+            <strong>Aperçu public sans compte TAKECASH.</strong>
+            <p>Aucune inscription ni connexion TAKECASH n’est proposée. Le fournisseur d’hébergement peut traiter des données techniques nécessaires à l’acheminement et à la sécurité des requêtes; les modalités, journaux et durées applicables doivent être vérifiés avant une exploitation réelle.</p>
           </div>
         </aside>}
 
@@ -44,7 +44,7 @@ export function PrivacyPage() {
           <div>
             <strong>Informations à compléter avant toute ouverture publique.</strong>
             <p>{syntheticPreview
-              ? 'Cette préparation locale n’identifie pas l’entité responsable, son contact, les bases juridiques ni les durées de conservation. La politique réelle de Cloudflare Access, ses journaux et leurs durées n’ont pas été contrôlés. Cette page ne revendique pas la conformité au RGPD et ne remplace pas une validation juridique.'
+              ? 'Cette version ne précise pas encore l’entité responsable, son contact, les bases juridiques ou les durées de conservation des données techniques éventuellement traitées par l’hébergeur. Cette page ne revendique pas la conformité au RGPD et ne remplace pas une validation juridique.'
               : 'Le dépôt ne permet pas d’identifier l’entité responsable, ses coordonnées, les bases juridiques, les durées générales de conservation, les prestataires d’un futur hébergement ni les éventuels transferts. Cette page ne revendique pas la conformité au RGPD et ne remplace pas une validation juridique.'}</p>
           </div>
         </aside>
@@ -53,19 +53,19 @@ export function PrivacyPage() {
           <>
             <section className="privacy-section" aria-labelledby="privacy-demo-data-title">
               <div className="privacy-section__heading"><span><ShieldCheck size={18} /></span><div><span className="eyebrow">DONNÉES DE DÉMONSTRATION</span><h2 id="privacy-demo-data-title">Ce que cette démo contient</h2></div></div>
-              <p>Les profils, pseudonymes, rangs, compteurs et cycle affichés sont des fixtures fictives codées pour la démo. Le barème monétaire reprend des constantes indicatives du produit : il n’est pas financé, dû ou associé à un paiement réel. Le classement contient 100 lignes marquées « SYNTHÉTIQUE »; aucun compte membre ni aucune donnée de production n’est utilisé.</p>
-              <p>Le Worker expose seulement quatre réponses GET synthétiques : classement public, profil fictif, position fictive et historique vidéo vide. Il est sans état, sans D1/SQLite/KV, sans source de données de production et sans liaison au backend TAKECASH. Les autres routes sont refusées et les mutations API renvoient une erreur.</p>
+              <p>Les profils, pseudonymes, rangs, compteurs et cycle affichés sont des données fictives codées pour l’aperçu. Le barème reprend des montants indicatifs du produit : il n’est pas financé, dû ou associé à un paiement réel. Le classement contient 100 lignes marquées « SYNTHÉTIQUE »; aucun compte membre ni aucune donnée de production n’est utilisé.</p>
+              <p>La Pages Function expose seulement quatre réponses GET synthétiques : classement, profil fictif, position fictive et historique vidéo vide. Elle est sans état, sans D1/SQLite/KV, sans source de production et sans liaison au backend TAKECASH. Les autres routes sont refusées et toutes les mutations API renvoient une erreur.</p>
             </section>
 
-            <section className="privacy-section" aria-labelledby="privacy-demo-access-title">
-              <div className="privacy-section__heading"><span><LockKeyhole size={18} /></span><div><span className="eyebrow">AUTHENTIFICATION ET HÉBERGEMENT</span><h2 id="privacy-demo-access-title">Cloudflare Access</h2></div></div>
-              <p>Le Worker ne lit, ne renvoie ni ne conserve l’identité d’Access; il vérifie seulement qu’Access a authentifié la requête. L’identité et l’adresse e-mail utilisées par un testeur sont néanmoins des données réelles traitées par la couche Access. La configuration des politiques, journaux, régions et durées de conservation de Cloudflare doit être examinée avant partage de la démo.</p>
-              <p>En mode Wrangler local, l’identité de test configurée est une adresse fictive en <code>.invalid</code>. Elle ne simule pas les journaux ou les réglages d’un compte Cloudflare réel.</p>
+            <section className="privacy-section" aria-labelledby="privacy-demo-hosting-title">
+              <div className="privacy-section__heading"><span><LockKeyhole size={18} /></span><div><span className="eyebrow">ACCÈS PUBLIC ET HÉBERGEMENT</span><h2 id="privacy-demo-hosting-title">Aucun compte requis</h2></div></div>
+              <p>L’aperçu public ne comporte pas de connexion et ne lit ni ne conserve l’identité des visiteurs dans une base TAKECASH. L’hébergeur peut traiter des données techniques liées aux requêtes et à la sécurité; ses paramètres, journaux et durées de conservation restent à vérifier.</p>
+              <p>Les réponses API sont fixes, synthétiques, sans état et limitées à la lecture. Aucun secret, e-mail de membre, identifiant réel ou donnée de production n’est inclus dans le bundle.</p>
             </section>
 
             <section className="privacy-section" aria-labelledby="privacy-demo-actions-title">
               <div className="privacy-section__heading"><span><FileText size={18} /></span><div><span className="eyebrow">FONCTIONS LIMITÉES</span><h2 id="privacy-demo-actions-title">Aucune action réelle n’est exécutée</h2></div></div>
-              <p>Connexion TAKECASH, inscription, paramètres de compte, MFA, console d’administration, fournisseurs vidéo, parrainage, récompenses, portefeuille et paiements sont désactivés. Le formulaire d’assistance ne transmet ni n’enregistre son contenu; évitez d’y saisir des données personnelles réelles. Seule la préférence de thème peut être conservée localement dans le navigateur.</p>
+              <p>Connexion et inscription TAKECASH, paramètres, MFA, administration, publicités, parrainage, récompenses réelles, portefeuille réel et paiements sont désactivés. Aucun formulaire de support ni champ d’adresse e-mail n’est présenté dans cet aperçu. Seule la préférence de thème peut être conservée localement dans le navigateur.</p>
             </section>
           </>
         ) : (
@@ -147,11 +147,11 @@ export function PrivacyPage() {
 
       <footer className="public-footer content-wrap">
         <div className="public-footer__top">
-          <div><Logo /><p>Informations de pré-lancement à valider avant toute ouverture.</p></div>
+          <div><Logo /><p>{syntheticPreview ? 'Aperçu public avec données synthétiques uniquement.' : 'Informations de pré-lancement à valider avant toute ouverture.'}</p></div>
           <div className="public-footer__links"><Link to="/">Accueil</Link><Link to="/confidentialite" aria-current="page">Confidentialité</Link>{!syntheticPreview && <Link to="/compte?mode=login">Connexion</Link>}</div>
           <div className="footer-social"><span>DOCUMENT À COMPLÉTER</span><span>NON VALIDÉ JURIDIQUEMENT</span></div>
         </div>
-        <div className="public-footer__bottom"><span>TAKECASH · APERÇU PRÉ-LANCEMENT</span><span>Les coordonnées de contact et durées générales de conservation restent à établir.</span></div>
+        <div className="public-footer__bottom"><span>{syntheticPreview ? 'TAKECASH · APERÇU PUBLIC SYNTHÉTIQUE' : 'TAKECASH · APERÇU PRÉ-LANCEMENT'}</span><span>Les coordonnées de contact et durées générales de conservation restent à établir.</span></div>
       </footer>
     </div>
   );

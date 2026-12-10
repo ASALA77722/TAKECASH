@@ -23,7 +23,9 @@ export function usePublicLeaderboard() {
       }
     };
     void refresh();
-    timer = window.setInterval(() => { void refresh(); }, 30_000);
+    if (import.meta.env.VITE_SYNTHETIC_PREVIEW !== 'true') {
+      timer = window.setInterval(() => { void refresh(); }, 30_000);
+    }
     return () => {
       active = false;
       window.clearInterval(timer);

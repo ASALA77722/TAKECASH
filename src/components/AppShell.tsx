@@ -43,10 +43,10 @@ const pageTitles: Record<string, string> = {
   '/app/parametres': 'Sécurité et paramètres',
 };
 
-function NavigationLinks({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
+function NavigationLinks({ onNavigate, collapsed = false, syntheticPreview = false }: { onNavigate?: () => void; collapsed?: boolean; syntheticPreview?: boolean }) {
   return (
     <nav aria-label="Navigation principale" className="side-nav">
-      <span className="side-nav__group-label">ESPACE MEMBRE</span>
+      <span className="side-nav__group-label">{syntheticPreview ? 'APERÇU TAKECASH' : 'ESPACE MEMBRE'}</span>
       {memberLinks.map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}
@@ -150,8 +150,8 @@ export function AppShell() {
             {sidebarCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
           </button>
         </div>
-        <div className="sidebar__environment"><span className="sidebar__environment-dot" /> Aperçu pré-lancement</div>
-        <NavigationLinks collapsed={sidebarCollapsed} />
+        <div className="sidebar__environment"><span className="sidebar__environment-dot" /> {syntheticPreview ? 'Aperçu public · données fictives' : 'Aperçu pré-lancement'}</div>
+        <NavigationLinks collapsed={sidebarCollapsed} syntheticPreview={syntheticPreview} />
         <div className="sidebar__spacer" />
         <div className="sidebar__integrity">
           <span className="sidebar__integrity-icon"><ShieldCheck size={17} /></span>
@@ -184,7 +184,7 @@ export function AppShell() {
             <span>{pageTitle}</span>
           </div>
           <div className="app-topbar__actions">
-            <span className="topbar-preview-label"><span /> PRÉ-LANCEMENT</span>
+            <span className="topbar-preview-label"><span /> {syntheticPreview ? 'APERÇU PUBLIC' : 'PRÉ-LANCEMENT'}</span>
             <ThemeToggle />
             <NavLink className="topbar-profile-link" to="/app/profil" aria-label="Ouvrir le profil">
               <span className="topbar-profile-link__mark"><UserRound size={17} /></span>
@@ -208,7 +208,7 @@ export function AppShell() {
               <Logo light compact />
               <button type="button" className="icon-button" onClick={() => setMenuOpen(false)} aria-label="Fermer le menu"><X size={18} /></button>
             </div>
-            <NavigationLinks onNavigate={() => setMenuOpen(false)} />
+            <NavigationLinks onNavigate={() => setMenuOpen(false)} syntheticPreview={syntheticPreview} />
             <AccountLinks onNavigate={() => setMenuOpen(false)} syntheticPreview={syntheticPreview} />
           </aside>
         </div>
@@ -217,7 +217,7 @@ export function AppShell() {
           <div className="route-transition"><Outlet /></div>
         </main>
         <footer className="app-footer">
-          <span>TAKECASH · APERÇU DE PRÉ-LANCEMENT</span>
+          <span>{syntheticPreview ? 'TAKECASH · APERÇU PUBLIC SYNTHÉTIQUE' : 'TAKECASH · APERÇU DE PRÉ-LANCEMENT'}</span>
           <span>Les offres, revenus et paiements réels ne sont pas activés.</span>
           <Link to="/confidentialite">Confidentialité</Link>
         </footer>

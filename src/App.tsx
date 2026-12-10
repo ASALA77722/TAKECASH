@@ -27,9 +27,9 @@ export default function App() {
   return (
     <ToastProvider>
       {syntheticPreview && (
-        <aside className="synthetic-preview-banner" role="alert">
-          <strong>ENVIRONNEMENT DE TEST · DONNÉES 100 % SYNTHÉTIQUES</strong>
-          <span>Aucun revenu, encaissement, utilisateur ou paiement réel. N’utilise pas de données personnelles.</span>
+        <aside className="synthetic-preview-banner" role="note">
+          <strong>APERÇU PUBLIC · DONNÉES 100 % SYNTHÉTIQUES</strong>
+          <span>Aucun membre réel, fournisseur, revenu, paiement ou versement n’est actif.</span>
         </aside>
       )}
       <Routes>

@@ -12,18 +12,22 @@ function euro(cents: number) {
 }
 
 export function RewardsPage() {
+  const syntheticPreview = import.meta.env.VITE_SYNTHETIC_PREVIEW === 'true';
+
   return (
     <div className="page-stack rewards-page">
       <PageTitle
-        eyebrow="BARÈME DU PROGRAMME"
-        title="Récompenses prévues. Conditions visibles."
-        description="Les montants viennent du barème configuré. Ils restent indicatifs, non financés et non dus tant que toutes les conditions ne sont pas réunies."
-        action={<SignalTag tone="gold" dot>Non financé</SignalTag>}
+        eyebrow={syntheticPreview ? 'BARÈME DE DÉMONSTRATION · SYNTHÉTIQUE' : 'BARÈME DU PROGRAMME'}
+        title={syntheticPreview ? 'Aucune récompense réelle.' : 'Récompenses prévues. Conditions visibles.'}
+        description={syntheticPreview
+          ? 'Les valeurs ci-dessous illustrent un barème configuré; elles ne représentent ni des gains disponibles, ni une dette, ni un paiement.'
+          : 'Les montants viennent du barème configuré. Ils restent indicatifs, non financés et non dus tant que toutes les conditions ne sont pas réunies.'}
+        action={<SignalTag tone="gold" dot>Non financé · non payable</SignalTag>}
       />
 
       <section className="rewards-hero" aria-labelledby="rewards-hero-title">
         <div className="rewards-hero__copy">
-          <span className="rewards-hero__eyebrow"><Gift size={15} /> ENVELOPPE MODÉLISÉE · SANS PAIEMENT</span>
+          <span className="rewards-hero__eyebrow"><Gift size={15} /> {syntheticPreview ? 'MONTANT FICTIF · NON FINANCÉ · SANS PAIEMENT' : 'ENVELOPPE MODÉLISÉE · SANS PAIEMENT'}</span>
           <h2 id="rewards-hero-title">{euro(PRIZE_BUDGET_CENTS)}</h2>
           <p>Budget total du barème actuel pour les {numberFormat.format(REWARD_WINNER_COUNT)} premières places admissibles.</p>
           <SignalTag tone="warning" dot>Aucune récompense disponible</SignalTag>

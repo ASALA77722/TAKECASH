@@ -85,6 +85,7 @@ function revenueLabel(entry: RevenueEntry) {
 }
 
 export function HistoryPage() {
+  const syntheticPreview = import.meta.env.VITE_SYNTHETIC_PREVIEW === 'true';
   const [active, setActive] = useState('all');
   const [attempts, setAttempts] = useState<VideoAttempt[]>([]);
   const [revenueEntries, setRevenueEntries] = useState<RevenueEntry[]>([]);
@@ -132,10 +133,12 @@ export function HistoryPage() {
   return (
     <div className="page-stack">
       <PageTitle
-        eyebrow="JOURNAL VIDÉO"
-        title="L’historique de ton compte."
-        description="Les 200 entrées les plus récentes au maximum viennent de l’API authentifiée. Aucun événement n’est reconstitué dans le navigateur."
-        action={<StatusPill tone={sessionRequired ? 'amber' : error ? 'coral' : 'muted'} dot>{sessionRequired ? 'Connexion requise' : loading ? 'Chargement' : error ? 'Indisponible' : 'Données serveur'}</StatusPill>}
+        eyebrow={syntheticPreview ? 'JOURNAL VIDÉO · APERÇU SYNTHÉTIQUE' : 'JOURNAL VIDÉO'}
+        title={syntheticPreview ? 'Historique de démonstration.' : 'L’historique de ton compte.'}
+        description={syntheticPreview
+          ? 'Cette vue contient uniquement un historique fictif vide. Aucun compte ou événement vidéo réel n’est connecté.'
+          : 'Les 200 entrées les plus récentes au maximum viennent de l’API authentifiée. Aucun événement n’est reconstitué dans le navigateur.'}
+        action={<StatusPill tone={sessionRequired ? 'amber' : error ? 'coral' : 'muted'} dot>{syntheticPreview ? 'Données synthétiques' : sessionRequired ? 'Connexion requise' : loading ? 'Chargement' : error ? 'Indisponible' : 'Données serveur'}</StatusPill>}
       />
       <PreviewNotice />
 
@@ -160,9 +163,9 @@ export function HistoryPage() {
         <div className="history-panel__top">
           <SectionHeading
             id="video-history-title"
-            kicker="CYCLE DE VIE VIDÉO"
-            title="Tentatives et validations"
-            description="Seule une vidéo terminée et validée côté serveur peut compter. Une correction reste visible dans le journal."
+            kicker={syntheticPreview ? 'HISTORIQUE DE DÉMONSTRATION' : 'CYCLE DE VIE VIDÉO'}
+            title={syntheticPreview ? 'Aucune tentative fictive.' : 'Tentatives et validations'}
+            description={syntheticPreview ? 'Aucune activité réelle, publicité ou validation n’est connectée à cet aperçu.' : 'Seule une vidéo terminée et validée côté serveur peut compter. Une correction reste visible dans le journal.'}
           />
           <FilterTabs filters={filters} active={active} onChange={setActive} label="Filtrer les tentatives vidéo" />
         </div>
@@ -175,14 +178,16 @@ export function HistoryPage() {
               {!loading && !visibleAttempts.length ? <tr><td colSpan={5}>
                 <EmptyState
                   icon={error ? <RefreshCw size={21} /> : <ListFilter size={21} />}
-                  title={error ? 'Le journal est indisponible.' : attempts.length ? 'Aucune tentative dans ce filtre.' : 'Aucune tentative vidéo enregistrée.'}
+                  title={error ? 'Le journal est indisponible.' : attempts.length ? 'Aucune tentative dans ce filtre.' : syntheticPreview ? 'Historique de démonstration vide.' : 'Aucune tentative vidéo enregistrée.'}
                   action={error ? <button type="button" className="button button--dark" onClick={() => setReloadCount((count) => count + 1)} disabled={loading}>Réessayer <RefreshCw size={15} /></button> : undefined}
                 >
                   {error
                     ? 'Aucune donnée vide n’est présentée comme un historique complet. Réessaie lorsque le service sera disponible.'
                     : attempts.length
                       ? 'Choisis un autre filtre pour afficher les événements de ton compte.'
-                      : 'Le journal est connecté à la session, mais aucun événement fournisseur ne lui a été transmis.'}
+                      : syntheticPreview
+                        ? 'Aucun compte membre ni événement fournisseur réel n’est connecté.'
+                        : 'Le journal est connecté à la session, mais aucun événement fournisseur ne lui a été transmis.'}
                 </EmptyState>
               </td></tr> : visibleAttempts.map((attempt) => {
                 const status = attemptStatus(attempt);
@@ -204,7 +209,7 @@ export function HistoryPage() {
           id="history-revenue-title"
           kicker="SUIVI FOURNISSEUR"
           title="Écritures de revenus éventuelles"
-          description="Une estimation ou une confirmation n’est ni un encaissement, ni un solde disponible, ni une somme due."
+          description={syntheticPreview ? 'Aucune écriture de revenu réelle ou fictive n’est disponible.' : 'Une estimation ou une confirmation n’est ni un encaissement, ni un solde disponible, ni une somme due.'}
         />
         <div className="history-table-wrap">
           <table className="ledger-table">
@@ -226,7 +231,7 @@ export function HistoryPage() {
         <span className="history-explainer__pill">Aucune valeur de paiement</span>
       </section>}
 
-      <div className="dashboard-footnote"><CircleHelp size={15} /><span>Les signatures, secrets et identifiants bruts d’un fournisseur ne sont pas affichés dans le journal membre.</span><span className="dashboard-footnote__link"><FileClock size={14} /> Session privée</span></div>
+      <div className="dashboard-footnote"><CircleHelp size={15} /><span>{syntheticPreview ? 'Aucun compte TAKECASH, fournisseur vidéo ou mouvement financier réel n’est connecté.' : 'Les signatures, secrets et identifiants bruts d’un fournisseur ne sont pas affichés dans le journal membre.'}</span><span className="dashboard-footnote__link"><FileClock size={14} />{syntheticPreview ? ' Aucun compte connecté' : ' Session privée'}</span></div>
     </div>
   );
 }

@@ -47,9 +47,9 @@ export function LandingPage() {
       <main>
         <section className="landing-hero content-wrap">
           <div className="landing-hero__copy">
-            <div className="hero-kicker"><span className="live-dot" /> PLATEFORME EN PRÉ-LANCEMENT</div>
+            <div className="hero-kicker"><span className="live-dot" /> {syntheticPreview ? 'APERÇU PUBLIC · DONNÉES SYNTHÉTIQUES' : 'PLATEFORME EN PRÉ-LANCEMENT'}</div>
             <h1>Publicités vidéo.<br />Un classement.<br /><span>De la clarté.</span></h1>
-            <p className="landing-hero__lead">Un aperçu pré-lancement centré sur une seule activité. Aucun fournisseur, événement vidéo ou paiement réel n’est connecté.</p>
+            <p className="landing-hero__lead">{syntheticPreview ? 'Explorez l’interface TAKECASH sans compte. Les profils, rangs et compteurs visibles sont fictifs; aucune publicité ni opération financière réelle n’est active.' : 'Un aperçu pré-lancement centré sur une seule activité. Aucun fournisseur, événement vidéo ou paiement réel n’est connecté.'}</p>
             <div className="landing-hero__actions">
               <Link className="button button--lime" to="/app/gagner">Voir le périmètre vidéo <ArrowRight size={17} /></Link>
               <a className="text-link" href="#fonctionnement">Comment ça marche <ArrowDownRight size={15} /></a>

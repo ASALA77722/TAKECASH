@@ -7,11 +7,11 @@ type DisabledFeature = 'account' | 'settings' | 'admin';
 const disabledCopy: Record<DisabledFeature, { title: string; description: string }> = {
   account: {
     title: 'Les comptes TAKECASH ne sont pas activés.',
-    description: 'La connexion Cloudflare Access autorise seulement l’accès à cette démo. Elle ne crée pas de compte TAKECASH.',
+    description: 'Cet aperçu est accessible publiquement sans connexion. Aucun compte TAKECASH ne peut être créé ou utilisé ici.',
   },
   settings: {
     title: 'Les paramètres de compte sont désactivés.',
-    description: 'Aucun e-mail, mot de passe, session membre, MFA ou droit sur des données réelles ne peut être modifié depuis cette démo.',
+    description: 'Aucun e-mail, mot de passe, session, facteur d’authentification ou donnée réelle ne peut être consulté ou modifié depuis cet aperçu.',
   },
   admin: {
     title: 'La console d’administration est désactivée.',
@@ -31,7 +31,7 @@ export function PrivateDemoUnavailablePage({
   return (
     <div className={standalone ? 'private-demo-standalone' : 'page-stack'}>
       <PageTitle
-        eyebrow="FONCTION DÉSACTIVÉE · DÉMO PRIVÉE"
+        eyebrow="FONCTION DÉSACTIVÉE · APERÇU PUBLIC"
         title={copy.title}
         description={copy.description}
         action={<StatusPill tone="muted" dot>Lecture seule</StatusPill>}
@@ -61,7 +61,7 @@ export function PrivateDemoProfilePage() {
         <div className="private-demo-profile__heading"><span><ShieldCheck size={18} /></span><strong>MEMBRE SYNTHÉTIQUE</strong></div>
         <dl>
           <div><dt>Pseudo de démonstration</dt><dd>SYNTHÉTIQUE · MEMBRE DÉMO</dd></div>
-          <div><dt>Adresse fictive</dt><dd>demo-member@takecash.invalid</dd></div>
+          <div><dt>Compte TAKECASH</dt><dd>Aucun compte réel connecté</dd></div>
           <div><dt>Rôle</dt><dd>Membre fictif · aucun rôle administrateur</dd></div>
         </dl>
         <p>La fiche n’est ni enregistrée ni modifiable. Les paramètres, changements d’adresse, export, clôture et sessions TAKECASH sont désactivés.</p>
