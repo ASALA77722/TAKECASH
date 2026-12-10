@@ -99,7 +99,7 @@ export function isApiPath(pathname) {
 }
 
 /**
- * Public, stateless, GET-only API for the Cloudflare Pages preview.
+ * Public, stateless, GET-only API for the Cloudflare Workers Static Assets preview.
  * Every response is fixture data marked synthetic; no account, D1 binding,
  * identity, provider, email transport, financial mutation or admin API exists.
  */

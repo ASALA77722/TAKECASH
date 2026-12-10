@@ -14,7 +14,7 @@ Une API Node et une base SQLite persistante fournissent les comptes/sessions, le
 
 Le mode démo privée est une préparation distincte, jamais activée par défaut : accès Basic Auth/TLS, rangs en mémoire explicitement synthétiques et, après autorisation seulement, un compte membre `@takecash.invalid` sur une nouvelle base dédiée. Il n’inclut aucun admin, fournisseur, paiement ou donnée personnelle réelle. Voir [`docs/private-demo-deployment.md`](docs/private-demo-deployment.md) et le guide Railway Free [`docs/railway-private-demo.md`](docs/railway-private-demo.md) ; aucun compte ni service n’a été créé et rien n’a été déployé.
 
-Une seconde variante est préparée pour un aperçu public strictement synthétique et statique sur Cloudflare Pages Free : interface complète, Pages Function GET-only pour quatre fixtures, aucune inscription, identité, D1, publicité, paiement ou administration. La procédure, les limites Free et les commandes sont dans [`cloudflare-demo/README.md`](cloudflare-demo/README.md). **Cette variante n’a pas été déployée : aucune URL publique n’est encore disponible ou testée.**
+Une seconde variante est préparée pour un aperçu public strictement synthétique sur Cloudflare Workers Static Assets Free : interface complète, API GET-only pour quatre fixtures, aucune inscription, identité TAKECASH, base distante, publicité, paiement ou administration. Le parcours Pages n’étant pas visible dans le tableau de bord présenté, le Worker Free est la cible envisagée. La procédure, les limites Free et les commandes sont dans [`cloudflare-demo/README.md`](cloudflare-demo/README.md). **Cette variante n’a pas été déployée : aucune URL publique n’est encore disponible ou testée.**
 
 ### Présent dans le dépôt
 

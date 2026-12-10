@@ -1,6 +1,6 @@
 import { handleApiRequest, isApiPath, isStaticReadMethod } from './api.mjs';
 
-/** Optional Workers adapter; the published target is Cloudflare Pages. */
+/** Worker Static Assets entry point; only /api routes invoke compute in production. */
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);

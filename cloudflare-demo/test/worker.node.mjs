@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { onRequest } from '../functions/api/[[path]].js';
 import { handleApiRequest } from '../worker/api.mjs';
 import worker from '../worker/index.mjs';
 
 function makeRequest(path, method = 'GET') {
-  return new Request(`https://takecash-public-preview.pages.dev${path}`, { method });
+  return new Request(`https://takecash-public-preview.workers.dev${path}`, { method });
 }
 
 async function getJson(path, method = 'GET') {
@@ -52,11 +51,11 @@ test('public profile and history endpoints contain no real identity or activity'
   assert.deepEqual(history.body.revenueEntries, []);
 });
 
-test('the Pages Function serves the same GET-only synthetic response without authentication', async () => {
-  const { response, body } = await onRequest({ request: makeRequest('/api/leaderboard/public') }).then(async (response) => ({
-    response,
-    body: await response.json(),
-  }));
+test('the Worker serves its fixed GET-only synthetic API without authentication', async () => {
+  const response = await worker.fetch(makeRequest('/api/leaderboard/public'), {
+    ASSETS: { fetch: async () => { throw new Error('API must not fall through to static assets'); } },
+  });
+  const body = await response.json();
 
   assert.equal(response.status, 200);
   assert.equal(body.syntheticPreview, true);
@@ -80,10 +79,11 @@ test('all API mutations and unknown or administrative routes fail closed', async
   assert.equal(admin.body.error, 'route_disabled');
 });
 
-test('the optional Worker adapter serves public static assets and refuses non-read methods', async () => {
-  const request = makeRequest('/app/classement');
+test('Worker adapter serves static assets and rejects non-read methods', async () => {
   const expected = new Response('SPA shell');
-  const response = await worker.fetch(request, { ASSETS: { fetch: async () => expected } });
+  const response = await worker.fetch(makeRequest('/app/classement'), {
+    ASSETS: { fetch: async () => expected },
+  });
   assert.equal(response, expected);
 
   const rejected = await worker.fetch(makeRequest('/app', 'POST'), {
@@ -93,14 +93,17 @@ test('the optional Worker adapter serves public static assets and refuses non-re
   assert.equal(rejected.headers.get('allow'), 'GET, HEAD');
 });
 
-test('Pages Functions run only on API routes and static assets retain security headers', () => {
-  const routes = JSON.parse(readFileSync(new URL('../public/_routes.json', import.meta.url), 'utf8'));
+test('Worker configuration invokes compute only for API routes and keeps static security headers', () => {
   const headers = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8');
   const config = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
 
-  assert.deepEqual(routes, { version: 1, include: ['/api', '/api/*'], exclude: [] });
   assert.equal(config.name, 'takecash-public-preview');
-  assert.equal(config.pages_build_output_dir, './site');
+  assert.equal(config.main, './worker/index.mjs');
+  assert.equal(config.compatibility_date, '2026-12-08');
+  assert.equal(config.assets.directory, './site');
+  assert.equal(config.assets.binding, 'ASSETS');
+  assert.equal(config.assets.not_found_handling, 'single-page-application');
+  assert.deepEqual(config.assets.run_worker_first, ['/api', '/api/*']);
   assert.equal(Object.hasOwn(config, 'd1_databases'), false);
   assert.equal(Object.hasOwn(config, 'access'), false);
   assert.equal(Object.hasOwn(config, 'vars'), false);
