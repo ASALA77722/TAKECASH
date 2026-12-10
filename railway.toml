@@ -1,0 +1,6 @@
+# Config-as-code for the private synthetic preview only.
+# Railway plan/billing, the single replica, generated domain and volume mount
+# are intentionally configured manually; this file cannot enforce Free billing.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile.private-demo"

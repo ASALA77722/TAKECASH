@@ -1,0 +1,98 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import App from './App';
+import { ThemeProvider } from './components/ThemeProvider';
+
+function renderRoute(path: string) {
+  return renderToStaticMarkup(
+    <ThemeProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    </ThemeProvider>,
+  );
+}
+
+const appRoutes = [
+  '/app',
+  '/app/gagner',
+  '/app/classement',
+  '/app/recompenses',
+  '/app/historique',
+  '/app/profil',
+  '/app/assistance',
+  '/app/portefeuille',
+  '/app/parrainage',
+  '/app/parametres',
+];
+
+describe('routes de la plateforme', () => {
+  it('accueille le visiteur par quatre choix de découverte rapides et facultatifs', () => {
+    const markup = renderRoute('/');
+
+    expect(markup).toContain('Bienvenue sur TAKECASH. Que souhaitez-vous découvrir ?');
+    expect(markup).toContain('Découvrir les vidéos');
+    expect(markup).toContain('Comprendre le classement');
+    expect(markup).toContain('Comprendre les récompenses');
+    expect(markup).toContain('Découvrir le fonctionnement');
+    expect(markup).toContain('Passer la découverte');
+    expect(markup).toContain('aria-label="Étapes de découverte"');
+  });
+
+  it('expose un assistant local contextuel sans prétendre être une IA externe', () => {
+    const markup = renderRoute('/app/gagner');
+
+    expect(markup).toContain('Assistant TAKECASH');
+    expect(markup).toContain('Réponses locales · aucune IA externe');
+    expect(markup).toContain('CONTEXTE · VIDÉOS');
+    expect(markup).toContain('Pourquoi aucune vidéo n’est disponible ?');
+    expect(markup).toContain('d’appel réseau');
+  });
+
+  it('garde le lecteur vidéo vide et explicite sans fournisseur connecté', () => {
+    const markup = renderRoute('/app/gagner');
+
+    expect(markup).toContain('Aucune vidéo disponible pour le moment.');
+    expect(markup).toContain('Le catalogue publicitaire sera accessible lorsque notre fournisseur sera opérationnel.');
+    expect(markup).toContain('Lecture indisponible');
+    expect(markup).toContain('Aucun lecteur réel n’est branché dans cet aperçu.');
+    expect(markup).toContain('ne peut créditer un visionnage');
+  });
+
+  it('garde cinq raccourcis mobiles lisibles et laisse l’historique dans le menu complet', () => {
+    const markup = renderRoute('/app/gagner');
+    const quickNavigation = markup.match(/<nav\b(?=[^>]*aria-label="Navigation rapide")[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
+    const primaryNavigation = markup.match(/<nav\b(?=[^>]*aria-label="Navigation principale")[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
+
+    expect(quickNavigation.match(/<a\b/g)).toHaveLength(5);
+    expect(quickNavigation).toContain('href="/app"');
+    expect(quickNavigation).toContain('href="/app/gagner"');
+    expect(quickNavigation).toContain('href="/app/classement"');
+    expect(quickNavigation).toContain('href="/app/recompenses"');
+    expect(quickNavigation).toContain('href="/app/profil"');
+    expect(quickNavigation).not.toContain('href="/app/historique"');
+    expect(quickNavigation).toContain('mobile-bottom-nav__item--featured');
+    expect(primaryNavigation).toContain('href="/app/historique"');
+    expect(markup).not.toContain('topbar-video-link');
+    expect(markup).not.toContain('topbar-profile-link');
+  });
+
+  it.each(appRoutes)('%s se résout dans le shell membre et indique le lien actif', (path) => {
+    const markup = renderRoute(path);
+    expect(markup).not.toContain('404 · PAGE INTROUVABLE');
+    expect(markup).toContain(`href="${path}"`);
+    expect(markup).toContain('aria-current="page"');
+    expect(markup).toContain('aria-controls="mobile-menu-dialog"');
+    expect(markup).toContain('id="mobile-menu-dialog"');
+  });
+
+  it.each([
+    ['/admin', 'CONSOLE OPÉRATEUR'],
+    ['/admin/securise', 'Console authentifiée'],
+  ])('%s se résout sans afficher la page introuvable', (path, expectedLabel) => {
+    const markup = renderRoute(path);
+    expect(markup).not.toContain('404 · PAGE INTROUVABLE');
+    expect(markup).toContain(expectedLabel);
+  });
+});

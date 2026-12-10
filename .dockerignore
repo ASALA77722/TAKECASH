@@ -1,0 +1,17 @@
+node_modules
+.dist
+dist
+coverage
+.data
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+README.md
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite.aesgcm
+*.sqlite.part
+*.enc.part

@@ -1,0 +1,88 @@
+{
+  "results": {
+    "memberLogin": {
+      "finalRoute": "/app",
+      "dashboardHeading": "Un aperçu, sans chiffres inventés.",
+      "syntheticBanner": true
+    },
+    "dashboardMobileLayout": {
+      "viewport": 390,
+      "document": 390,
+      "body": 390,
+      "height": 2613
+    },
+    "history": {
+      "allAttemptRows": 2,
+      "hasValidated": true,
+      "hasRejected": true,
+      "hasRevenueEntries": true,
+      "validatedRows": 1,
+      "validatedText": "9 déc. 2026, 14:56\t\nPublicité vidéo\t#0002\tValidée par le serveur\tAucune",
+      "rejectedRows": 1,
+      "rejectedText": "9 déc. 2026, 14:56\t\nPublicité vidéo\t#0002\tRefusée · non comptée\t—",
+      "emptyFilteredState": "Aucune tentative dans ce filtre.\n\nChoisis un autre filtre pour afficher les événements de ton compte.",
+      "layout": {
+        "viewport": 390,
+        "document": 390,
+        "body": 390,
+        "height": 1673
+      }
+    },
+    "profile": {
+      "originalPseudonym": "SYNTHÉTIQUE · TEST MEMBRE",
+      "savedPseudonym": "SYNTHÉTIQUE · PROFIL TEST",
+      "restoredPseudonym": "SYNTHÉTIQUE · TEST MEMBRE",
+      "layout": {
+        "viewport": 390,
+        "document": 390,
+        "body": 390,
+        "height": 1737
+      }
+    },
+    "settings": {
+      "hasCurrentSession": true,
+      "layout": {
+        "viewport": 390,
+        "document": 390,
+        "body": 390,
+        "height": 1397
+      }
+    },
+    "leaderboardMobile": {
+      "archiveCount": 1,
+      "archiveRowCount": 100,
+      "podiumLayout": "lb-podium lb-podium--single",
+      "hasFundingDisclosure": true,
+      "layout": {
+        "viewport": 390,
+        "document": 390,
+        "body": 390,
+        "height": 2227
+      }
+    },
+    "memberLogout": "returned to account login screen",
+    "admin": {
+      "heading": "Administration sécurisée",
+      "userVisible": true,
+      "cycleGoalVisible": true,
+      "noRealPayments": true,
+      "recoveryCodesCount": 10,
+      "layout": {
+        "viewport": 1440,
+        "document": 1440,
+        "body": 1440,
+        "height": 10399
+      }
+    },
+    "adminMobileLayout": {
+      "viewport": 390,
+      "document": 390,
+      "body": 390,
+      "height": 15615
+    },
+    "adminLogout": "returned to administrator login screen"
+  },
+  "apiFailures": [],
+  "pageErrors": [],
+  "consoleErrors": []
+}

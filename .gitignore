@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.local
+.data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite.aesgcm
+*.sqlite.part
+*.enc.part
+.env
+.env.*
+!.env.example
+.DS_Store
+coverage/
