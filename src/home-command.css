@@ -111,10 +111,10 @@
   .home-command-hero__copy h1 { max-width: 15ch; font-size: clamp(30px, 8.4vw, 34px); line-height: 1.02; }
   .home-page--hub .home-command-hero__copy p { max-width: 42ch; font-size: 18px !important; line-height: 1.38; }
   .home-command-hero__cta { width: 100%; min-height: 52px; justify-content: center; padding-inline: 16px; font-size: 18px !important; }
-  .home-command-stage { min-height: 170px; }
-  .home-command-stage__glow { top: 0; width: 72%; filter: blur(13px); }
-  .home-command-stage__asset { top: -48px; width: min(300px, 86vw); }
-  .home-command-progress { right: 3%; bottom: 0; left: 3%; grid-template-columns: 68px minmax(0, 1fr); gap: 9px; padding: 9px 10px; border-radius: 17px; backdrop-filter: blur(10px); }
+  .home-command-stage { display: flex; min-height: 0; flex-direction: column; align-items: stretch; gap: 0; perspective: none; transform-style: flat; }
+  .home-command-stage__glow { z-index: 0; top: 0; left: 50%; width: min(78%, 280px); filter: blur(13px); }
+  .home-command-stage__asset { position: relative; z-index: 1; top: auto; left: auto; flex: 0 0 auto; width: min(320px, 86vw); height: min(220px, 59vw); max-width: 100%; margin: 0 auto; object-fit: cover; object-position: center 50%; transform: none; animation: none; will-change: auto; }
+  .home-command-progress { position: relative; right: auto; bottom: auto; left: auto; z-index: 3; width: 100%; margin-top: 0; grid-template-columns: 68px minmax(0, 1fr); gap: 9px; padding: 9px 10px; border-radius: 17px; backdrop-filter: blur(10px); transform: none; }
   .home-command-progress__ring .progress-ring { --ring-diameter: 66px; }
   .home-command-progress__ring .progress-ring__copy strong { font-size: 19px; }
   .home-command-progress__ring .progress-ring__copy span { font-size: 16px; }
@@ -138,8 +138,8 @@
 }
 @media (max-width: 375px) {
   .home-command-hero__header .signal-tag { max-width: 58%; }
-  .home-command-stage { min-height: 182px; }
-  .home-command-progress { right: 2%; left: 2%; grid-template-columns: 62px minmax(0, 1fr); gap: 7px; padding: 8px; }
+  .home-command-stage { min-height: 0; }
+  .home-command-progress { grid-template-columns: 62px minmax(0, 1fr); gap: 7px; padding: 8px; }
   .home-command-progress__ring .progress-ring { --ring-diameter: 60px; }
   .home-command-progress__copy > span { font-size: 16px; }
   .home-command-progress__copy > strong { font-size: 22px; }

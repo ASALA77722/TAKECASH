@@ -64,6 +64,7 @@ describe('états publics du classement', () => {
     const markup = renderPage();
 
     expect(markup).toContain('Données 100 % synthétiques — démonstration.');
+    expect(markup).toContain('ranking-orbit-hero__visual');
     expect(markup).toContain('Chaque pseudo et compteur est fictif.');
     expect(markup).toContain('Aucun participant n’est présent dans les données de cette période.');
   });

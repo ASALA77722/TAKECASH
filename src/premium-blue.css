@@ -1380,7 +1380,7 @@ html[data-motion='reduced'] *, html[data-motion='reduced'] *::before, html[data-
     line-height: 1.65;
   }
   .button, .button--small, a.button { min-height: 52px; font-size: 18px !important; }
-  button:not(.icon-button):not(.theme-toggle):not(.preference-switch):not(.assistant-dialog__close):not(.assistant-shortcut):not(.mobile-bottom-nav__item) {
+  button:not(.icon-button):not(.theme-toggle):not(.preference-switch):not(.assistant-dialog__close):not(.assistant-shortcut):not(.assistant-question):not(.mobile-bottom-nav__item) {
     min-height: 48px;
     font-size: 18px !important;
   }
@@ -1883,13 +1883,15 @@ html[data-motion='reduced'] *, html[data-motion='reduced'] *::before, html[data-
 .video-player-screen--empty .orbital-scene__system { opacity: .87; }
 
 /* Ranking: a data console with the actual row count and real cycle state. */
-.ranking-orbit-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 25px; min-height: 300px; margin-bottom: 26px; padding: clamp(25px, 4vw, 44px); }
+.ranking-orbit-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(265px, .72fr); align-items: stretch; gap: 25px; min-height: 320px; margin-bottom: 26px; padding: clamp(25px, 4vw, 44px); }
 .ranking-orbit-hero__copy { display: grid; align-content: center; gap: 9px; }
 .ranking-orbit-hero__copy .lb-eyebrow { color: #b3d7f3; }
 .ranking-orbit-hero__copy h1 { margin: 0; color: #f4f9ff; font-size: clamp(39px, 4.7vw, 58px); line-height: 1.04; letter-spacing: -.06em; }
 .ranking-orbit-hero__copy p { max-width: 58ch; margin: 0; color: #c1d4e9; font-size: 18px !important; line-height: 1.6; }
 .ranking-orbit-hero .lb-header-meta { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 10px; margin-top: 5px; }
-.ranking-orbit-hero__signal-card { display: grid; justify-self: end; gap: 7px; width: min(260px, 100%); padding: 20px; border: 1px solid rgba(142, 211, 255, .28); border-radius: 20px; background: linear-gradient(145deg, rgba(16, 45, 77, .86), rgba(7, 21, 39, .85)); box-shadow: 0 20px 48px rgba(0, 0, 0, .24), inset 0 1px rgba(255, 255, 255, .08); backdrop-filter: blur(12px); }
+.ranking-orbit-hero__visual { position: relative; display: grid; align-items: end; min-width: 0; min-height: 240px; overflow: hidden; border: 1px solid rgba(112, 191, 255, .2); border-radius: 23px; background: linear-gradient(145deg, rgba(23, 70, 113, .34), rgba(5, 17, 33, .62)); box-shadow: inset 0 1px rgba(255, 255, 255, .045); }
+.ranking-orbit-hero__visual .orbital-scene--ranking .orbital-scene__system { top: 47%; left: 60%; width: min(100%, 320px); min-width: 0; }
+.ranking-orbit-hero__signal-card { display: grid; justify-self: end; gap: 7px; width: min(260px, 100%); margin: 14px; padding: 20px; border: 1px solid rgba(142, 211, 255, .28); border-radius: 20px; background: linear-gradient(145deg, rgba(16, 45, 77, .94), rgba(7, 21, 39, .96)); box-shadow: 0 20px 48px rgba(0, 0, 0, .24), inset 0 1px rgba(255, 255, 255, .08); backdrop-filter: blur(12px); }
 .ranking-orbit-hero__signal-card > span { color: #a9c8e4; font-size: 13px; font-weight: 840; letter-spacing: .08em; }
 .ranking-orbit-hero__signal-card > strong { color: #f2f9ff; font-size: clamp(38px, 5vw, 54px); line-height: 1; font-variant-numeric: tabular-nums; }
 .ranking-orbit-hero__signal-card > small { color: #c0d3e6; font-size: 15px; line-height: 1.45; }
@@ -2017,7 +2019,9 @@ html[data-motion='reduced'] *, html[data-motion='reduced'] *::before, html[data-
   .ranking-orbit-hero { min-height: 0; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-bottom: 20px; padding: 25px 20px; }
   .ranking-orbit-hero__copy h1 { font-size: 40px; }
   .ranking-orbit-hero__copy p { font-size: 18px !important; }
-  .ranking-orbit-hero__signal-card { justify-self: stretch; width: 100%; grid-template-columns: 1fr auto; align-items: center; gap: 4px 14px; padding: 15px 17px; }
+  .ranking-orbit-hero__visual { min-height: 190px; }
+  .ranking-orbit-hero__visual .orbital-scene--ranking .orbital-scene__system { top: 42%; left: 57%; width: min(82%, 270px); min-width: 0; }
+  .ranking-orbit-hero__signal-card { justify-self: stretch; width: auto; margin: 10px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 15px 17px; }
   .ranking-orbit-hero__signal-card > span { font-size: 12px; }
   .ranking-orbit-hero__signal-card > strong { grid-column: 2; grid-row: 1 / span 2; font-size: 39px; }
   .ranking-orbit-hero__signal-card > small { font-size: 16px; }
@@ -2234,3 +2238,41 @@ html[data-motion='reduced'] .rewards-orbit-hero__rings i {
 .rewards-page--interactive .rewards-orbit-hero__visual > span:not(.rewards-orbit-hero__orbit-label) { font-size: 16px; }
 .ranking-orbit-hero .lb-cycle-number,
 .ranking-orbit-hero .lb-cycle-phase { font-size: 16px; }
+
+/* Mobile heroes and the helper dialog reflow into clear, separate content areas. */
+@media (max-width: 760px) {
+  .ranking-orbit-hero__signal-card > span { font-size: 12px !important; letter-spacing: .04em; }
+  .leaderboard-page--interactive .ranking-orbit-hero__signal-card > small { font-size: 13px !important; line-height: 1.35; }
+
+  .assistant-dialog[open] {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: min(780px, 92dvh);
+    max-width: none;
+    max-height: min(780px, 92dvh);
+    margin: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 22px 22px 0 0;
+  }
+  .assistant-dialog__header { flex: 0 0 auto; min-height: 66px; gap: 8px; padding: 10px 14px; }
+  .assistant-dialog__avatar { flex-basis: 34px; width: 34px; height: 34px; }
+  .assistant-dialog__identity { gap: 2px; }
+  .assistant-dialog__identity strong { font-size: 14px; line-height: 1.2; }
+  .assistant-dialog__identity > span { font-size: 10px !important; line-height: 1.25; white-space: nowrap; }
+  .assistant-dialog__close { flex-basis: 34px; width: 34px; height: 34px; }
+  .assistant-dialog__context { flex: 0 0 auto; padding: 9px 14px 8px; }
+  .assistant-dialog__context-label { font-size: 9px; }
+  .assistant-dialog .assistant-dialog__context p { display: -webkit-box; overflow: hidden; margin-top: 3px; font-size: 13px !important; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .assistant-dialog__conversation { flex: 1 1 0; min-height: 0; gap: 10px; padding: 12px 14px; }
+  .assistant-dialog__conversation .assistant-message p { font-size: 14px !important; line-height: 1.5; }
+  .assistant-dialog__suggestions { flex: 0 0 auto; padding: 9px 14px 10px; }
+  .assistant-dialog__suggestions-heading { margin-bottom: 6px; font-size: 9px; }
+  .assistant-dialog__suggestions-heading > span:last-child { font-size: 9px; }
+  .assistant-question-list { max-height: 96px; gap: 5px; }
+  .assistant-dialog .assistant-question { min-height: 44px !important; padding: 7px 10px; font-size: 13px !important; line-height: 1.35; }
+  .assistant-dialog .assistant-dialog__disclaimer { margin-top: 6px; font-size: 11px !important; line-height: 1.35; }
+  .assistant-answer-link { font-size: 12px; }
+}

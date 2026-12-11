@@ -146,17 +146,19 @@ export function LeaderboardPage() {
     <div className="leaderboard-page leaderboard-page--interactive">
       <div className="leaderboard-content">
         <header className="lb-page-header ranking-orbit-hero">
-          <OrbitalScene variant="ranking" />
           <div className="ranking-orbit-hero__copy">
             <div className="lb-eyebrow"><Trophy size={14} /> {synthetic ? 'CLASSEMENT · DONNÉES SYNTHÉTIQUES' : 'CLASSEMENT · VIDÉOS VALIDÉES'}</div>
             <h1>Classement</h1>
             <p>Chaque rang affiché vient des données reçues. Explorez les périodes, filtrez et consultez les résultats sans rangs supposés.</p>
             <div className="lb-header-meta">{displayedContest ? <><span className="lb-cycle-number">CYCLE <strong>#{String(displayedContest.cycleNumber).padStart(4, '0')}</strong></span><CyclePhase contest={displayedContest} synthetic={synthetic} /></> : <span className={`lb-cycle-phase${initialLoading ? ' lb-cycle-phase--loading' : unavailable ? ' lb-cycle-phase--unavailable' : ''}`}>{initialLoading ? 'Lecture serveur' : unavailable ? 'Indisponible' : 'Aucun cycle ouvert'}</span>}</div>
           </div>
-          <div className="ranking-orbit-hero__signal-card" aria-label={`${data ? numberFormat.format(sourceRows.length) : initialLoading ? 'Lecture en cours' : 'Aucune'} ligne de classement pour la période sélectionnée`}>
-            <span>{selectedCycle === 'current' ? 'POSITIONS ACTUELLES' : 'POSITIONS ARCHIVÉES'}</span>
-            <strong>{data ? numberFormat.format(sourceRows.length) : initialLoading ? '…' : '—'}</strong>
-            <small>{synthetic ? 'Lignes de démonstration' : 'Lignes fournies par le service'}</small>
+          <div className="ranking-orbit-hero__visual">
+            <OrbitalScene variant="ranking" />
+            <div className="ranking-orbit-hero__signal-card" aria-label={`${data ? numberFormat.format(sourceRows.length) : initialLoading ? 'Lecture en cours' : 'Aucune'} ligne de classement pour la période sélectionnée`}>
+              <span>{selectedCycle === 'current' ? 'POSITIONS ACTUELLES' : 'POSITIONS ARCHIVÉES'}</span>
+              <strong>{data ? numberFormat.format(sourceRows.length) : initialLoading ? '…' : '—'}</strong>
+              <small>{synthetic ? 'Lignes de démonstration' : 'Lignes fournies par le service'}</small>
+            </div>
           </div>
         </header>
 
