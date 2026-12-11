@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowUpRight, Ban, ChartNoAxesCombined, Circle, CircleAlert, ClipboardList, Database, LockKeyhole, ShieldCheck, Users, WalletCards } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { AssistantShortcut } from '../components/LocalAssistant';
 import { MetricCard, PageTitle, SectionHeading, StatusPill } from '../components/UI';
 
 const financeLines = [
@@ -24,7 +25,7 @@ const launchGates = [
 export function AdminPage() {
   return (
     <div className="admin-page">
-      <header className="admin-header"><Link className="admin-back" to="/app"><ArrowLeft size={16}/> Retour à l’aperçu</Link><span className="admin-header__brand"><span className="admin-header__mark">TC</span> TAKECASH <span>· CONSOLE OPÉRATEUR</span></span><StatusPill tone="coral" dot>Lecture seule · non sécurisée</StatusPill></header>
+      <header className="admin-header"><Link className="admin-back" to="/app"><ArrowLeft size={16}/> Retour à l’aperçu</Link><span className="admin-header__brand"><span className="admin-header__mark">TC</span> TAKECASH <span>· CONSOLE OPÉRATEUR</span></span><div className="admin-header__actions"><AssistantShortcut label="Aide" /><StatusPill tone="coral" dot>Lecture seule · non sécurisée</StatusPill></div></header>
       <main className="admin-content page-stack">
         <div className="admin-warning"><span className="admin-warning__icon"><Ban size={18}/></span><div><strong>Aperçu opérateur public — cette page n’est pas une console réelle.</strong><p>Elle reste en lecture seule et ne lit aucune donnée financière. La route serveur authentifiée se trouve sur la console sécurisée ; toute administration réelle doit aussi passer par l’API protégée par rôle.</p></div></div>
         <PageTitle eyebrow="APERÇU ADMINISTRATEUR" title="La visibilité avant l’action." description="Structure visuelle du centre de pilotage. Les indicateurs réels attendent un déploiement durable et des intégrations autorisées." action={<div className="admin-title-actions"><Link to="/admin/securise" className="button button--dark button--small">Console authentifiée <LockKeyhole size={14}/></Link><span className="admin-view-label"><LockKeyhole size={14}/> API LOCALE</span></div>} />

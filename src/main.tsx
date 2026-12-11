@@ -7,6 +7,8 @@ import './styles.css';
 import './leaderboard.css';
 import './redesign.css';
 import './experience.css';
+import './premium-blue.css';
+import './home-command.css';
 import '@fontsource-variable/manrope';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

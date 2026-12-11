@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CircleDollarSign, LockKeyhole, Sparkles, X } from 'lucide-react';
+import { CircleDollarSign, LockKeyhole, MessageCircle, Sparkles, X } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { assistantKnowledge, getAssistantContext, type AssistantTopicId } from '../data/assistantKnowledge';
 
@@ -12,6 +12,16 @@ export function useLocalAssistant() {
   const context = useContext(LocalAssistantContext);
   if (!context) throw new Error('useLocalAssistant doit être utilisé à l’intérieur de LocalAssistantProvider.');
   return context.openAssistant;
+}
+
+export function AssistantShortcut({ label = 'Aide' }: { label?: string }) {
+  const openAssistant = useLocalAssistant();
+  return (
+    <button className="assistant-shortcut" type="button" onClick={() => openAssistant()} aria-label={label} aria-haspopup="dialog">
+      <MessageCircle size={17} aria-hidden="true" />
+      <span>{label}</span>
+    </button>
+  );
 }
 
 export function LocalAssistantProvider({ children }: { children: ReactNode }) {
@@ -27,7 +37,7 @@ export function LocalAssistantProvider({ children }: { children: ReactNode }) {
   return (
     <LocalAssistantContext.Provider value={value}>
       {children}
-      <LocalAssistantWidget open={open} request={request} onOpen={openAssistant} onClose={closeAssistant} />
+      <LocalAssistantWidget open={open} request={request} onClose={closeAssistant} />
     </LocalAssistantContext.Provider>
   );
 }
@@ -35,12 +45,10 @@ export function LocalAssistantProvider({ children }: { children: ReactNode }) {
 function LocalAssistantWidget({
   open,
   request,
-  onOpen,
   onClose,
 }: {
   open: boolean;
   request: { topicId?: AssistantTopicId; id: number };
-  onOpen: (topicId?: AssistantTopicId) => void;
   onClose: () => void;
 }) {
   const location = useLocation();
@@ -76,23 +84,6 @@ function LocalAssistantWidget({
 
   return (
     <>
-      <button
-        type="button"
-        className="assistant-launcher"
-        aria-label="Ouvrir l’assistant local TAKECASH"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => {
-          if (open) onClose();
-          else onOpen();
-        }}
-      >
-        <span className="assistant-launcher__halo" aria-hidden="true" />
-        <span className="assistant-launcher__mark" aria-hidden="true"><CircleDollarSign size={21} /></span>
-        <span className="assistant-launcher__label">Aide TAKECASH</span>
-        <span className="assistant-launcher__status" aria-hidden="true" />
-      </button>
-
       <dialog
         ref={dialogRef}
         className="assistant-dialog"

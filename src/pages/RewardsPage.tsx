@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, BadgeCheck, CircleAlert, Clock3, Gift, LockKeyhole, ShieldCheck, Trophy } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { PageTitle } from '../components/UI';
+import { OrbitalScene } from '../components/OrbitalScene';
 import { SignalTag } from '../components/PlatformUI';
 import { LEADERBOARD_GOAL_ADS, PRIZE_BUDGET_CENTS, PRIZE_TIERS, REVIEW_WINDOW_MS, REWARD_WINNER_COUNT, type PrizeTier } from '../domain/leaderboard';
 
@@ -28,12 +28,21 @@ export function RewardsPage() {
 
   return (
     <div className="rewards-page rewards-page--interactive">
-      <PageTitle
-        eyebrow={syntheticPreview ? 'BARÈME SYNTHÉTIQUE · APERÇU' : 'BARÈME CONFIGURÉ · NON FINANCÉ'}
-        title="Récompenses"
-        description="Explorez la répartition indicative; aucune somme n’est disponible ou due."
-        action={<SignalTag tone="warning" dot>Pas de paiement</SignalTag>}
-      />
+      <section className="rewards-orbit-hero" aria-labelledby="rewards-orbit-title">
+        <OrbitalScene variant="rewards" />
+        <div className="rewards-orbit-hero__copy">
+          <span className="video-panel-kicker">{syntheticPreview ? 'BARÈME SYNTHÉTIQUE · APERÇU' : 'BARÈME CONFIGURÉ · NON FINANCÉ'}</span>
+          <h1 id="rewards-orbit-title">Récompenses, en toute transparence.</h1>
+          <p>Explorez la répartition indicative. Un barème théorique n’est ni un solde, ni une attribution; aucune somme n’est disponible ou due.</p>
+          <div className="rewards-orbit-hero__status"><SignalTag tone="warning" dot>Pas de paiement</SignalTag><SignalTag tone="neutral">Aucune somme disponible ou due</SignalTag></div>
+        </div>
+        <div className="rewards-orbit-hero__visual" aria-label={`Budget indicatif ${euro(PRIZE_BUDGET_CENTS)}, non financé`}>
+          <span className="rewards-orbit-hero__orbit-label"><Gift size={15} /> ENVELOPPE THÉORIQUE</span>
+          <strong>{euro(PRIZE_BUDGET_CENTS)}</strong>
+          <span>CONFIGURÉ · NON FINANCÉ · NON DÛ</span>
+          <div className="rewards-orbit-hero__rings" aria-hidden="true"><i /><i /><i /></div>
+        </div>
+      </section>
 
       <section className="rewards-overview-card rewards-overview-card--compact" aria-labelledby="rewards-overview-title">
         <div className="rewards-overview-card__copy">

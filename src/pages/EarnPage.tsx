@@ -66,7 +66,7 @@ export function EarnPage() {
         eyebrow="UNE ACTIVITÉ · PUBLICITÉS VIDÉO"
         title="Vidéos"
         description="Le point d’entrée pour regarder les vidéos quand un fournisseur réel sera connecté."
-        action={<SignalTag tone="warning" dot>{providerCount} fournisseur connecté{providerCount === 1 ? '' : 's'}</SignalTag>}
+        action={<SignalTag tone="warning" dot>{providerCount} fournisseur{providerCount === 1 ? '' : 's'} connecté{providerCount === 1 ? '' : 's'}</SignalTag>}
       />
 
       <div className="videos-layout">

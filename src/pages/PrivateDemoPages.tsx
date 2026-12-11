@@ -1,5 +1,6 @@
 import { LockKeyhole } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { AssistantShortcut } from '../components/LocalAssistant';
 import { PageTitle, StatusPill } from '../components/UI';
 
 type DisabledFeature = 'account' | 'settings' | 'admin';
@@ -34,7 +35,7 @@ export function PrivateDemoUnavailablePage({
         eyebrow="FONCTION DÉSACTIVÉE · APERÇU PUBLIC"
         title={copy.title}
         description={copy.description}
-        action={<StatusPill tone="muted" dot>Lecture seule</StatusPill>}
+        action={<div className="private-demo-head-actions"><AssistantShortcut label="Aide" /><StatusPill tone="muted" dot>Lecture seule</StatusPill></div>}
       />
       <section className="surface private-demo-notice" role="note">
         <span className="private-demo-notice__icon"><LockKeyhole size={20} /></span>

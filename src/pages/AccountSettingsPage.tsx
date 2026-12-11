@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, CircleAlert, Clock3, KeyRound, LockKeyhole, LogOut, Mail, MonitorSmartphone, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
+import { AppearancePreferencesPanel } from '../components/AppearancePreferencesPanel';
+import { OrbitalScene } from '../components/OrbitalScene';
 import { apiRequest } from '../lib/api';
 
 type AccountUser = {
@@ -205,8 +207,9 @@ export function AccountSettingsPage() {
 
   return (
     <div className="account-settings-page">
-      <header className="account-settings__heading">
-        <div><span className="eyebrow">VOTRE ESPACE PERSONNEL</span><h1>{settingsMode ? 'Sécurité et paramètres' : 'Profil du compte'}</h1><p>Gère les informations du compte et vérifie les sessions actives.</p></div>
+      <header className="account-settings__heading account-settings-orbit-hero">
+        <OrbitalScene variant="profile" />
+        <div className="account-settings-orbit-hero__copy"><span className="eyebrow">VOTRE ESPACE PERSONNEL · COMPTE ET PRÉFÉRENCES</span><h1>{settingsMode ? 'Sécurité et paramètres' : 'Profil du compte'}</h1><p>Gère les informations du compte et vérifie les sessions actives.</p></div>
         <span className="account-settings__badge"><ShieldCheck size={15} /> DONNÉES SERVEUR</span>
       </header>
       <nav className="account-settings__tabs" aria-label="Pages du compte et informations">
@@ -264,6 +267,8 @@ export function AccountSettingsPage() {
 
       {!loading && user && settingsMode && (
         <div className="account-settings__stack">
+          <AppearancePreferencesPanel compact />
+
           <section className="settings-panel" aria-labelledby="session-list-title">
             <div className="settings-panel__heading"><span><MonitorSmartphone size={18} /></span><div><h2 id="session-list-title">Sessions actives</h2><p>Les jetons complets ne sont jamais renvoyés au navigateur.</p></div></div>
             {sessions.length === 0 ? <div className="settings-empty"><Clock3 size={18} />Aucune session active n’a été trouvée.</div> : <ul className="session-list">
