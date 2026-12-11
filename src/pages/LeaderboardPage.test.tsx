@@ -77,6 +77,35 @@ describe('états publics du classement', () => {
     expect(filterRankingRows(sampleRows, '   ')).toBe(sampleRows);
   });
 
+  it('affiche un premier lot de rangs puis conserve le reste accessible', () => {
+    const rows = Array.from({ length: 25 }, (_, index) => ({
+      position: index + 1,
+      pseudonym: `Membre ${index + 1}`,
+      validatedAds: 100 - index,
+      rewardCents: 5000 - index,
+    }));
+    useLeaderboard.mockReturnValue({
+      data: {
+        current: {
+          id: 'cycle-7', cycleNumber: 7, goalAds: 1_500_000, validatedAds: 15_420,
+          phase: 'active', startedAt: '2026-01-01T00:00:00.000Z', targetReachedAt: null,
+          reviewEndsAt: null, finalizedAt: null,
+        },
+        rows,
+        history: [],
+        syntheticPreview: true,
+      },
+      loading: false,
+      error: '',
+    });
+    const markup = renderPage();
+
+    expect(markup.match(/class="lb-mobile-rank"/g)).toHaveLength(10);
+    expect(markup).toContain('Affichage de 10 sur 25 résultats.');
+    expect(markup).toContain('Afficher les 10 rangs suivants');
+    expect(markup).toContain('Voir les premières places');
+  });
+
   it('trie par vidéos validées ou pseudo en conservant un résultat stable', () => {
     expect(sortRankingRows(sampleRows, 'videos').map((row) => row.pseudonym)).toEqual(['Camille', 'Aube', 'Étoile']);
     expect(sortRankingRows(sampleRows, 'name').map((row) => row.pseudonym)).toEqual(['Aube', 'Camille', 'Étoile']);

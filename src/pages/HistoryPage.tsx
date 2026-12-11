@@ -42,6 +42,7 @@ const filters = [
 
 const numberFormat = new Intl.NumberFormat('fr-FR');
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+const HISTORY_PAGE_SIZE = 10;
 
 function formatDate(value: string | null) {
   if (!value) return '—';
@@ -93,6 +94,7 @@ export function matchesHistoryFilter(attempt: VideoAttempt, filter: HistoryFilte
 export function HistoryPage() {
   const syntheticPreview = import.meta.env.VITE_SYNTHETIC_PREVIEW === 'true';
   const [active, setActive] = useState<HistoryFilter>('all');
+  const [displayLimit, setDisplayLimit] = useState(HISTORY_PAGE_SIZE);
   const [attempts, setAttempts] = useState<VideoAttempt[]>([]);
   const [revenueEntries, setRevenueEntries] = useState<RevenueEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -131,6 +133,7 @@ export function HistoryPage() {
   }, [reloadCount]);
 
   const visibleAttempts = useMemo(() => attempts.filter((attempt) => matchesHistoryFilter(attempt, active)), [attempts, active]);
+  const displayedAttempts = visibleAttempts.slice(0, displayLimit);
   const validatedCount = attempts.filter((attempt) => attempt.state === 'validated').length;
 
   return (
@@ -158,12 +161,12 @@ export function HistoryPage() {
             <span className="history-list-card__summary-icon"><BadgeCheck size={17} /></span>
             <span><strong>{loading ? '…' : numberFormat.format(validatedCount)}</strong><small>vidéos validées</small></span>
           </div>
-          <FilterTabs filters={filters} active={active} onChange={(id) => setActive(id as HistoryFilter)} label="Filtrer l’historique vidéo" />
+          <FilterTabs filters={filters} active={active} onChange={(id) => { setActive(id as HistoryFilter); setDisplayLimit(HISTORY_PAGE_SIZE); }} label="Filtrer l’historique vidéo" />
         </div>
         <div className="history-list-card__heading"><div><span className="video-panel-kicker">ACTIVITÉ</span><h2 id="history-list-title">Tes vidéos</h2></div><span>{loading ? 'Lecture…' : `${visibleAttempts.length} entrée${visibleAttempts.length === 1 ? '' : 's'}`}</span></div>
         {loading ? <div className="history-list-empty" role="status"><RefreshCw size={17} /> Chargement du journal…</div>
           : !visibleAttempts.length ? <div className="history-list-empty"><span><FileClock size={19} /></span><strong>{error ? 'Journal indisponible' : attempts.length ? 'Rien dans ce filtre' : syntheticPreview ? 'Historique fictif vide' : 'Aucune vidéo enregistrée'}</strong><p>{error ? 'Aucune donnée locale n’est substituée au journal serveur.' : attempts.length ? 'Choisis un autre filtre pour voir le reste des événements.' : 'Les validations apparaîtront ici après confirmation du serveur.'}</p></div>
-            : <ol className="history-entry-list">{visibleAttempts.map((attempt) => {
+            : <ol className="history-entry-list" id="history-entry-list">{displayedAttempts.map((attempt) => {
               const status = attemptStatus(attempt);
               return <li key={attempt.id} className="history-entry">
                 <span className="history-entry__icon"><Video size={17} /></span>
@@ -172,6 +175,9 @@ export function HistoryPage() {
                 {attempt.corrected > 0 && <small className="history-entry__correction">Compteur corrigé</small>}
               </li>;
             })}</ol>}
+        {!loading && visibleAttempts.length > displayedAttempts.length && <button type="button" className="history-show-more" aria-controls="history-entry-list" onClick={() => setDisplayLimit((limit) => Math.min(limit + HISTORY_PAGE_SIZE, visibleAttempts.length))}>
+          Afficher les {numberFormat.format(Math.min(HISTORY_PAGE_SIZE, visibleAttempts.length - displayedAttempts.length))} entrées suivantes <ArrowRight size={16} aria-hidden="true" />
+        </button>}
       </section>}
 
       {!sessionRequired && revenueEntries.length > 0 && <details className="surface history-revenue-disclosure">

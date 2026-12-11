@@ -1,0 +1,434 @@
+/* Reader-first styling: preserve every route and action while reducing visual noise. */
+.app-content {
+  padding-block: clamp(32px, 4vw, 54px) 62px;
+}
+
+.app-content p {
+  font-size: 17px !important;
+  line-height: 1.7;
+}
+
+.app-content small {
+  font-size: 15px !important;
+  line-height: 1.5;
+}
+
+.app-content :is(button:not(.icon-button), label, summary, input, select, textarea) {
+  font-size: 16px !important;
+}
+
+.app-content :is(.eyebrow, .section-kicker, .video-panel-kicker, .home-card-kicker, .lb-eyebrow, .rewards-overview-card__eyebrow, .lb-ranking-select > span) {
+  font-size: 14px !important;
+  line-height: 1.5;
+  letter-spacing: .06em;
+}
+
+.app-content .page-title-row {
+  align-items: flex-start;
+  gap: 18px 24px;
+  min-height: 0;
+  margin-bottom: 0;
+}
+
+.app-content .page-title-copy {
+  display: grid;
+  gap: 8px;
+}
+
+.app-content .page-title {
+  margin: 0;
+  font-size: clamp(34px, 4vw, 48px);
+  line-height: 1.1;
+}
+
+.app-content .page-description {
+  max-width: 70ch;
+  margin: 0;
+  font-size: 18px !important;
+  line-height: 1.65;
+}
+
+.app-content .page-title-action {
+  align-self: flex-start;
+  padding-top: 3px;
+}
+
+.app-content :is(.page-stack, .home-page, .videos-page, .history-page, .rewards-page, .profile-preferences-page, .account-settings-page) {
+  gap: 28px;
+}
+
+.app-content .leaderboard-content {
+  display: grid;
+  gap: 24px;
+  padding: 0 0 38px;
+}
+
+/* Flatten the orbital/crown decoration; keep the live data and controls. */
+.orbital-scene,
+.home-command-stage__asset,
+.home-command-stage__glow,
+.landing-orbit-hero__visual,
+.rewards-orbit-hero__visual,
+.rewards-orbit-hero__rings,
+.video-player-screen__corner {
+  display: none !important;
+}
+
+.home-command-hero,
+.landing-orbit-hero,
+.ranking-orbit-hero,
+.rewards-orbit-hero,
+.profile-orbit-hero,
+.account-settings-orbit-hero {
+  border: 1px solid rgba(132, 173, 211, .2);
+  border-radius: 22px;
+  background: #0d1d31;
+  box-shadow: none;
+}
+
+.home-command-hero::before,
+.home-command-hero::after,
+.landing-orbit-hero::after,
+.ranking-orbit-hero::after,
+.rewards-orbit-hero::after,
+.profile-orbit-hero::after,
+.account-settings-orbit-hero::after {
+  display: none;
+}
+
+.home-command-hero {
+  gap: 22px 26px;
+  padding: clamp(24px, 3.2vw, 38px);
+}
+
+.home-command-hero__scene { display: none; }
+.home-command-hero__cta,
+.home-command-hero__cta:hover { box-shadow: none; }
+
+.home-command-stage {
+  display: grid;
+  align-content: center;
+  min-height: 0;
+  perspective: none;
+  transform-style: flat;
+}
+
+.home-command-progress {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  max-width: 520px;
+  margin: 0;
+  transform: none;
+  border-radius: 16px;
+  background: #10243a;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.home-command-progress__ring .progress-ring {
+  background: #0d1d31;
+  box-shadow: none;
+}
+
+.home-command-stat {
+  min-height: 94px;
+  padding: 14px;
+  border-color: rgba(132, 173, 211, .2);
+  border-radius: 14px;
+  background: #10243a;
+  box-shadow: none;
+}
+
+.home-command-stat:hover {
+  border-color: rgba(132, 207, 244, .45);
+  background: #142c45;
+  box-shadow: none;
+  transform: none;
+}
+
+.home-command-next {
+  min-height: 88px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #10243a;
+  box-shadow: none;
+}
+
+.home-command-next__icon,
+.home-command-next__help {
+  box-shadow: none;
+}
+
+.landing-orbit-hero {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  min-height: 0;
+  padding: clamp(30px, 5vw, 62px);
+}
+
+.landing-orbit-hero__copy { gap: 20px; }
+.landing-orbit-hero__actions { gap: 14px; }
+.landing-discovery-section .discovery-guide { box-shadow: none; }
+
+.ranking-orbit-hero {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  min-height: 0;
+  margin-bottom: 0;
+  padding: clamp(24px, 3.5vw, 38px);
+}
+
+.ranking-orbit-hero__visual {
+  display: block;
+  min-height: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ranking-orbit-hero__signal-card {
+  display: flex;
+  align-items: baseline;
+  justify-self: auto;
+  gap: 8px 14px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.ranking-orbit-hero__signal-card > span { font-size: 14px !important; }
+.ranking-orbit-hero__signal-card > strong { font-size: 26px; }
+.ranking-orbit-hero__signal-card > small { font-size: 15px !important; }
+
+.rewards-orbit-hero {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  min-height: 0;
+  padding: clamp(24px, 3.5vw, 38px);
+}
+
+.rewards-orbit-hero__copy { gap: 16px; }
+.rewards-overview-card { box-shadow: none; }
+
+.videos-page .videos-layout {
+  gap: 22px;
+}
+
+.videos-page .video-player-card {
+  padding: clamp(20px, 2.5vw, 28px);
+  border-radius: 20px;
+}
+
+.videos-page .video-player-screen {
+  min-height: 390px;
+  border-radius: 16px;
+  background: #0d1d31;
+}
+
+.videos-page .video-player-screen__icon {
+  box-shadow: none;
+}
+
+.videos-page .video-player-screen__content {
+  gap: 12px;
+}
+
+.videos-page .video-player-screen__content > p {
+  max-width: 48ch;
+  font-size: 18px !important;
+}
+
+.videos-page .video-player-screen__button {
+  min-height: 48px;
+  margin-top: 4px;
+}
+
+.videos-page .videos-side-column {
+  gap: 18px;
+}
+
+.videos-page .video-progress-card,
+.videos-page .video-history-card--compact,
+.videos-page .video-help-panel {
+  padding: 22px;
+  border-radius: 18px;
+}
+
+.videos-page .video-help-grid { gap: 14px; }
+.videos-page .video-help-item { padding-inline: 14px; }
+.videos-page .video-help-item > summary { min-height: 62px; line-height: 1.45; }
+.videos-page .video-help-item > button { min-height: 46px; padding-inline: 12px; }
+
+.history-list-card { padding: clamp(20px, 3vw, 30px); }
+.history-entry-list { gap: 12px; margin-top: 14px; }
+.history-entry { min-height: 78px; gap: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; }
+.history-show-more,
+.lb-load-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 50px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 10px 16px;
+  color: #d9efff;
+  border: 1px solid rgba(132, 194, 232, .28);
+  border-radius: 12px;
+  background: #122a42;
+  font: inherit;
+  font-weight: 760;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.history-show-more:hover,
+.lb-load-more:hover {
+  border-color: rgba(132, 207, 244, .52);
+  background: #183550;
+}
+
+/* Long lists reveal a short first page; search, filters, sort and archives stay intact. */
+.lb-table-section { padding: clamp(20px, 3vw, 30px); }
+.lb-interactive-ranking { display: grid; gap: 18px; }
+.lb-interactive-ranking .lb-ranking-controls { gap: 14px; margin: 2px 0 0; }
+.lb-interactive-ranking .lb-table-scroll { max-height: none; }
+.lb-interactive-ranking .lb-table th { font-size: 14px !important; }
+.lb-interactive-ranking .lb-table td { padding-block: 15px; }
+.lb-interactive-ranking .lb-mobile-ranking { gap: 14px; }
+.lb-results-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(132, 173, 211, .16);
+  color: #b7cadf;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.lb-results-footer .lb-load-more { width: auto; }
+
+.lb-podium-disclosure {
+  overflow: hidden;
+  border: 1px solid rgba(132, 173, 211, .2);
+  border-radius: 16px;
+  background: #0d1d31;
+}
+
+.lb-podium-disclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 64px;
+  padding: 12px 20px;
+  color: #edf5ff;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 750;
+}
+
+.lb-podium-disclosure > summary::-webkit-details-marker { display: none; }
+.lb-podium-disclosure > summary > span:last-child { display: inline-flex; align-items: center; gap: 8px; color: #b7cadf; }
+.lb-podium-disclosure[open] > summary { border-bottom: 1px solid rgba(132, 173, 211, .16); }
+.lb-podium-disclosure .lb-podium-section { margin: 0; padding: 24px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.lb-podium-disclosure .lb-podium-card { box-shadow: none; }
+
+.preference-row { min-height: 86px; padding-block: 16px; }
+.preference-density { padding-block: 20px; }
+.preference-choice-grid { gap: 14px; }
+.preference-choice { min-height: 76px; gap: 12px; padding: 12px; }
+.preference-choice__preview { flex-basis: 46px; height: 40px; }
+
+@media (max-width: 1000px) {
+  .videos-page .videos-layout { grid-template-columns: minmax(0, 1fr); }
+  .videos-page .videos-side-column { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 760px) {
+  :root .app-content,
+  :root .app-shell--leaderboard .app-content {
+    padding: 30px 20px 48px;
+  }
+
+  .app-content .page-title-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .app-content .page-title-action { padding-top: 0; }
+  .app-content .page-title { font-size: clamp(32px, 8vw, 40px); }
+  .app-content .page-description { font-size: 17px !important; }
+  .app-content :is(.page-stack, .home-page, .videos-page, .history-page, .rewards-page, .profile-preferences-page, .account-settings-page) { gap: 22px; }
+  .app-content .leaderboard-content { gap: 18px; }
+
+  .home-command-hero { gap: 20px; padding: 24px 20px; }
+  .home-command-stage { min-height: 0; }
+  .home-command-progress { max-width: none; }
+  .home-command-stats { gap: 10px; }
+  .home-command-stat { min-height: 90px; padding: 10px 6px; }
+  .home-command-next { gap: 10px; padding: 12px; }
+
+  .landing-orbit-hero { padding: 30px 22px; }
+  .landing-orbit-hero__actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .landing-orbit-hero__actions .button { width: 100%; min-height: 54px; justify-content: center; }
+  .landing-orbit-hero__signals { gap: 10px; }
+
+  .ranking-orbit-hero { padding: 24px 20px; }
+  .ranking-orbit-hero__signal-card { flex-wrap: wrap; }
+  .ranking-orbit-hero__signal-card > strong { font-size: 24px; }
+
+  .videos-page .video-player-screen { min-height: 360px; padding: 24px 18px; }
+  .videos-page .videos-side-column { grid-template-columns: minmax(0, 1fr); }
+  .videos-page .video-help-grid { grid-template-columns: minmax(0, 1fr); }
+  .videos-page .video-progress-card,
+  .videos-page .video-history-card--compact,
+  .videos-page .video-help-panel { padding: 20px; }
+
+  .history-list-card { padding: 20px; }
+  .history-list-card__top { align-items: flex-start; flex-direction: column; }
+  .history-list-card__top .filter-tabs { width: 100%; }
+  .history-entry { grid-template-columns: 36px minmax(0, 1fr); gap: 10px; }
+  .history-entry > .status-pill { grid-column: 2; justify-self: start; }
+  .history-show-more,
+  .lb-load-more { width: 100%; }
+
+  .lb-podium-disclosure > summary { align-items: flex-start; flex-direction: column; justify-content: center; gap: 4px; }
+  .lb-podium-disclosure .lb-podium-section { padding: 18px 14px; }
+  .lb-results-footer { align-items: stretch; flex-direction: column; }
+  .lb-interactive-ranking { gap: 16px; padding: 20px; }
+  .lb-interactive-ranking .lb-ranking-controls { grid-template-columns: minmax(0, 1fr); }
+  .lb-interactive-ranking .lb-ranking-select select,
+  .lb-interactive-ranking .lb-search input { min-height: 50px; }
+  .lb-interactive-ranking .lb-mobile-rank { min-height: 92px; padding: 14px; }
+
+  .preference-choice-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+:root[data-density='compact'] .app-content :is(.page-stack, .home-page, .videos-page, .history-page, .rewards-page, .profile-preferences-page, .account-settings-page) {
+  gap: 18px;
+}
+
+:root[data-density='compact'] .app-content .leaderboard-content { gap: 16px; }
+
+:root[data-density='compact'] .app-content .home-command-hero,
+:root[data-density='compact'] .app-content .videos-page .video-player-card,
+:root[data-density='compact'] .app-content .videos-page .video-progress-card,
+:root[data-density='compact'] .app-content .videos-page .video-history-card--compact,
+:root[data-density='compact'] .app-content .videos-page .video-help-panel,
+:root[data-density='compact'] .app-content .history-list-card,
+:root[data-density='compact'] .app-content .lb-table-section,
+:root[data-density='compact'] .app-content .lb-interactive-ranking {
+  padding: 16px;
+}
