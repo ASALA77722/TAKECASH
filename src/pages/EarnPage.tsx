@@ -58,14 +58,15 @@ export function EarnPage() {
   const waitingForProgress = progressLoading && !data;
   const progressUnavailable = !data && !progressLoading;
   const providerCount = providers.length;
-  const availability: VideoAvailability = providerCount > 0 ? 'available' : 'unavailable';
+  // The local provider registry is not an inventory feed; without a server catalog, availability stays unknown.
+  const availability: VideoAvailability = 'unknown';
 
   return (
     <div className="videos-page">
       <PageTitle
         eyebrow="UNE ACTIVITÉ · PUBLICITÉS VIDÉO"
         title="Vidéos"
-        description="Le point d’entrée pour regarder les vidéos quand un fournisseur réel sera connecté."
+        description="Aucun fournisseur n’est connecté dans cet aperçu; la disponibilité et la quantité d’annonces ne sont pas communiquées."
         action={<SignalTag tone="warning" dot>{providerCount} fournisseur{providerCount === 1 ? '' : 's'} connecté{providerCount === 1 ? '' : 's'}</SignalTag>}
       />
 

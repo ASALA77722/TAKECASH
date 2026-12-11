@@ -63,8 +63,7 @@
   padding: 0 0 38px;
 }
 
-/* Flatten the orbital/crown decoration; keep the live data and controls. */
-.orbital-scene,
+/* Flatten selected crown/hero artwork while keeping the CSS orbital scenes animated. */
 .home-command-stage__asset,
 .home-command-stage__glow,
 .landing-orbit-hero__visual,
@@ -100,8 +99,8 @@
   gap: 22px 26px;
   padding: clamp(24px, 3.2vw, 38px);
 }
+.home-command-hero .brand-lockup { min-height: 44px; }
 
-.home-command-hero__scene { display: none; }
 .home-command-hero__cta,
 .home-command-hero__cta:hover { box-shadow: none; }
 
@@ -390,7 +389,9 @@
   .ranking-orbit-hero__signal-card > strong { font-size: 24px; }
 
   .videos-page .video-player-screen { min-height: 360px; padding: 24px 18px; }
+  .videos-page .video-history-card__link { min-height: 44px; padding-inline: 10px; }
   .videos-page .videos-side-column { grid-template-columns: minmax(0, 1fr); }
+  .lb-rules-disclosure a { min-height: 44px; padding-block: 6px; }
   .videos-page .video-help-grid { grid-template-columns: minmax(0, 1fr); }
   .videos-page .video-progress-card,
   .videos-page .video-history-card--compact,

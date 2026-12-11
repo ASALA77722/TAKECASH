@@ -49,14 +49,18 @@ describe('routes de l’aperçu public Cloudflare', () => {
     expect(markup).not.toContain('MFA obligatoire pour l’administration');
   });
 
-  it('masque les liens de connexion et d’administration sur l’accueil', () => {
+  it('met les publicités au premier plan sans exposer de connexion ou de compte dans l’accueil public synthétique', () => {
     vi.stubEnv('VITE_SYNTHETIC_PREVIEW', 'true');
     const markup = renderDemoRoute('/');
 
-    expect(markup).toContain('Bienvenue sur TAKECASH. Que souhaitez-vous découvrir ?');
-    expect(markup).toContain('Découvrir les vidéos');
+    expect(markup).toContain('CONSULTER LE CATALOGUE');
+    expect(markup).toContain('Disponibilité non communiquée');
+    expect(markup).toContain('Aucun fournisseur public connecté.');
+    expect(markup).not.toContain('0 publicités disponibles');
+    expect(markup).toContain('Explorer TAKECASH étape par étape');
     expect(markup).not.toContain('href="/compte?mode=login"');
     expect(markup).not.toContain('href="/admin"');
+    expect(markup).not.toContain('SYNTHÉTIQUE · Camille');
   });
 
   it('explique les données fictives et l’absence de collecte de compte dans la page de confidentialité', () => {

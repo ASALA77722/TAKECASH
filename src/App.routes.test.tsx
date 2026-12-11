@@ -28,14 +28,19 @@ const appRoutes = [
 ];
 
 describe('routes de la plateforme', () => {
-  it('accueille le visiteur par quatre choix de découverte rapides et facultatifs', () => {
+  it('met le visionnage publicitaire et ses conditions réelles au premier plan sur l’accueil', () => {
     const markup = renderRoute('/');
 
-    expect(markup).toContain('Bienvenue sur TAKECASH. Que souhaitez-vous découvrir ?');
+    expect(markup).toContain('Regardez des publicités.');
+    expect(markup).toContain('CONSULTER LE CATALOGUE');
+    expect(markup).toContain('href="/app/gagner"');
+    expect(markup).toContain('Disponibilité non communiquée');
+    expect(markup).toContain('Aucun fournisseur public connecté.');
+    expect(markup).not.toContain('0 publicités disponibles');
+    expect(markup).toContain('Lecture…');
+    expect(markup).toContain('aria-label="Navigation rapide"');
+    expect(markup).toContain('Explorer TAKECASH étape par étape');
     expect(markup).toContain('Découvrir les vidéos');
-    expect(markup).toContain('Comprendre le classement');
-    expect(markup).toContain('Comprendre les récompenses');
-    expect(markup).toContain('Découvrir le fonctionnement');
     expect(markup).toContain('Passer la découverte');
     expect(markup).toContain('aria-label="Étapes de découverte"');
   });
@@ -46,16 +51,20 @@ describe('routes de la plateforme', () => {
     expect(markup).toContain('Assistant TAKECASH');
     expect(markup).toContain('Réponses locales · aucune IA externe');
     expect(markup).toContain('CONTEXTE · VIDÉOS');
-    expect(markup).toContain('Pourquoi aucune vidéo n’est disponible ?');
+    expect(markup).toContain('Pourquoi la disponibilité des vidéos n’est-elle pas communiquée ?');
     expect(markup).toContain('d’appel réseau');
   });
 
-  it('garde le lecteur vidéo vide et explicite sans fournisseur connecté', () => {
+  it('ne déduit pas une quantité nulle d’inventaire de l’absence de fournisseur connecté', () => {
     const markup = renderRoute('/app/gagner');
 
     expect(markup).toContain('0 fournisseurs connectés');
-    expect(markup).toContain('Aucune vidéo disponible pour le moment.');
-    expect(markup).toContain('Le catalogue publicitaire sera accessible lorsque notre fournisseur sera opérationnel.');
+    expect(markup).toContain('Disponibilité non communiquée');
+    expect(markup).toContain('Disponibilité non communiquée');
+    expect(markup).toContain('Nombre d’annonces non communiqué');
+    expect(markup).toContain('Quantité non communiquée');
+    expect(markup).not.toContain('Aucune vidéo disponible pour le moment.');
+    expect(markup).not.toContain('0 contenu disponible');
     expect(markup).toContain('Lecture indisponible');
     expect(markup).toContain('Aucun lecteur réel n’est branché dans cet aperçu.');
     expect(markup).toContain('ne peut créditer un visionnage');
