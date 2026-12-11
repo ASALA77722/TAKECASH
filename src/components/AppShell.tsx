@@ -9,6 +9,7 @@ import {
   History,
   LayoutDashboard,
   Menu,
+  MessageCircle,
   ShieldCheck,
   Trophy,
   UserPlus,
@@ -17,7 +18,7 @@ import {
   WalletCards,
   X,
 } from 'lucide-react';
-import { AssistantShortcut } from './LocalAssistant';
+import { useLocalAssistant, AssistantShortcut } from './LocalAssistant';
 import { Logo, ThemeToggle } from './UI';
 
 const memberLinks = [
@@ -34,7 +35,9 @@ const memberLinks = [
 const mobileQuickLinks = [
   { to: '/app', label: 'Accueil', icon: LayoutDashboard, end: true },
   { to: '/app/gagner', label: 'Vidéos', icon: Video, featured: true },
-  { to: '/app/classement', label: 'Rangs', icon: Trophy },
+  { to: '/app/classement', label: 'Classement', icon: Trophy },
+  { to: '/app/recompenses', label: 'Récompenses', icon: Gift },
+  { to: '/app/profil', label: 'Profil', icon: UserRound },
 ];
 
 const secondaryLinks = [
@@ -120,6 +123,7 @@ function AccountLinks({ onNavigate, syntheticPreview }: { onNavigate?: () => voi
 
 export function AppShell() {
   const location = useLocation();
+  const openAssistant = useLocalAssistant();
   const syntheticPreview = import.meta.env.VITE_SYNTHETIC_PREVIEW === 'true';
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -210,17 +214,10 @@ export function AppShell() {
 
       <div className="app-main">
         <header className="app-topbar">
-          <button
-            className="mobile-menu-button icon-button"
-            type="button"
-            aria-label="Ouvrir la navigation"
-            aria-haspopup="dialog"
-            aria-expanded={menuOpen}
-            aria-controls="mobile-menu-dialog"
-            onClick={() => setMenuOpen(true)}
-          >
-            <Menu size={19} />
-          </button>
+          <div className="app-topbar__mobile-brand">
+            <Logo light compact />
+            <small>VALIDÉ · SERVEUR</small>
+          </div>
           <div className="app-topbar__context" aria-live="polite">
             <span className="app-topbar__context-label">TAKECASH</span>
             <span className="app-topbar__context-divider">/</span>
@@ -230,6 +227,20 @@ export function AppShell() {
             <span className="topbar-preview-label"><span /> {syntheticPreview ? 'APERÇU PUBLIC' : 'PRÉ-LANCEMENT'}</span>
             <AssistantShortcut label="Aide" />
             <ThemeToggle />
+            <button
+              className="mobile-menu-button icon-button"
+              type="button"
+              aria-label="Ouvrir la navigation"
+              aria-haspopup="dialog"
+              aria-expanded={menuOpen}
+              aria-controls="mobile-menu-dialog"
+              onClick={() => setMenuOpen(true)}
+            >
+              <Menu size={19} />
+            </button>
+            <Link className="topbar-profile-link mobile-profile-button" to="/app/profil" aria-label="Ouvrir le profil">
+              <span className="topbar-profile-link__mark"><UserRound size={20} aria-hidden="true" /></span>
+            </Link>
           </div>
         </header>
 
@@ -247,6 +258,12 @@ export function AppShell() {
             <div className="mobile-menu__top">
               <Logo light compact />
               <button type="button" className="icon-button" onClick={() => setMenuOpen(false)} aria-label="Fermer le menu"><X size={18} /></button>
+            </div>
+            <div className="mobile-menu__tools">
+              <button type="button" className="assistant-shortcut" onClick={() => { setMenuOpen(false); openAssistant(); }} aria-label="Ouvrir l’assistant local" aria-haspopup="dialog">
+                <MessageCircle size={17} aria-hidden="true" /><span>Assistant local</span>
+              </button>
+              <ThemeToggle />
             </div>
             <NavigationLinks onNavigate={() => setMenuOpen(false)} syntheticPreview={syntheticPreview} />
             <AccountLinks onNavigate={() => setMenuOpen(false)} syntheticPreview={syntheticPreview} />
@@ -277,18 +294,6 @@ export function AppShell() {
             <span>{label}</span>
           </NavLink>
         ))}
-        <button
-          type="button"
-          className={`mobile-bottom-nav__item mobile-bottom-nav__more${menuOpen ? ' is-active' : ''}`}
-          aria-label="Ouvrir toutes les rubriques"
-          aria-haspopup="dialog"
-          aria-expanded={menuOpen}
-          aria-controls="mobile-menu-dialog"
-          onClick={() => setMenuOpen(true)}
-        >
-          <Menu size={21} aria-hidden="true" />
-          <span>Plus</span>
-        </button>
       </nav>
     </div>
   );

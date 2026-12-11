@@ -27,16 +27,20 @@ describe('accueil public TAKECASH', () => {
   it('met les publicités au premier plan et expose les limites réelles du catalogue et du solde', () => {
     const markup = renderPage();
 
-    expect(markup).toContain('Regardez des publicités.');
-    expect(markup).toContain('Seules les validations réelles comptent.');
-    expect(markup).toContain('CONSULTER LE CATALOGUE');
+    expect(markup).toContain('REGARDE');
+    expect(markup).toContain('GAGNE');
+    expect(markup).toContain('RECOMMENCE');
+    expect(markup).toContain('REGARDER LES PUBLICITÉS');
     expect(markup).toContain('Disponibilité non communiquée');
     expect(markup).toContain('href="/app/gagner"');
     expect(markup).toContain('href="#fonctionnement"');
     expect(markup).toContain('Aucun fournisseur public connecté.');
     expect(markup).not.toContain('0 publicités disponibles');
     expect(markup).not.toContain('Zéro publicité disponible');
-    expect(markup).toContain('Aucun portefeuille ni solde de paiement n’est relié.');
+    expect(markup).toContain('Aucun portefeuille relié');
+    expect(markup).toContain('RANG PERSONNEL RÉEL');
+    expect(markup).toContain('Dernières vidéos validées');
+    expect(markup).toContain('Non connecté');
     expect(markup).toContain('Lecture…');
     expect(markup).toContain('Aucun chiffre avant la réponse du serveur.');
     expect(markup).toContain('href="/app/profil"');

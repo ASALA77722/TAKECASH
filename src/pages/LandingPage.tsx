@@ -6,8 +6,10 @@ import {
   BadgeCheck,
   CalendarClock,
   ChevronDown,
+  CircleAlert,
   CircleDollarSign,
   Clock3,
+  Gift,
   Home,
   LockKeyhole,
   ShieldCheck,
@@ -35,7 +37,18 @@ type MemberLeaderboardResponse = {
   currentUser: { position: number; validatedAds: number } | null;
   activity: MemberActivity[];
 };
+type VideoAttempt = {
+  id: string;
+  state: 'started' | 'completed' | 'validated' | 'rejected' | 'cancelled';
+  startedAt: string;
+  completedAt: string | null;
+  validatedAt: string | null;
+  countedAt: string | null;
+  cycleNumber: number | null;
+};
+type VideoHistoryResponse = { attempts: VideoAttempt[] };
 type MemberState = 'loading' | 'anonymous' | 'ready' | 'unavailable';
+type VideoHistoryState = 'loading' | 'ready' | 'anonymous' | 'unavailable';
 
 const numberFormat = new Intl.NumberFormat('fr-FR');
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
@@ -49,22 +62,6 @@ function cyclePhaseLabel(phase: string) {
   if (phase === 'provisional') return 'Période de revue';
   if (phase === 'finalized') return 'Cycle finalisé';
   return 'Cycle actif';
-}
-
-function memberActivityMessage(state: MemberState, count: number, cycleNumber: number | null, syntheticPreview: boolean) {
-  if (syntheticPreview) return 'Aucune activité de membre réel dans cet aperçu public.';
-  if (state === 'loading') return 'Lecture de votre compte et de vos validations…';
-  if (state === 'anonymous') return 'Connectez-vous pour consulter vos validations confirmées.';
-  if (state === 'unavailable') return 'Votre journal de validations est indisponible pour le moment.';
-  if (cycleNumber === null) return 'Aucun cycle en cours ne fournit d’activité récente.';
-  if (count === 0) return 'Aucune validation récente reçue pour le cycle actuel.';
-  return `${numberFormat.format(count)} validation${count === 1 ? '' : 's'} confirmée${count === 1 ? '' : 's'} par le serveur.`;
-}
-
-function renderValueForMember(state: MemberState, count: number, cycleNumber: number | null, syntheticPreview: boolean) {
-  if (syntheticPreview || state === 'anonymous' || state === 'unavailable' || (state === 'ready' && cycleNumber === null)) return '—';
-  if (state === 'loading') return '…';
-  return numberFormat.format(count);
 }
 
 function PublicDataState({
@@ -107,6 +104,8 @@ export function LandingPage() {
   const [memberActivity, setMemberActivity] = useState<MemberActivity[]>([]);
   const [memberCycleNumber, setMemberCycleNumber] = useState<number | null>(null);
   const [memberRank, setMemberRank] = useState<number | null>(null);
+  const [validatedVideos, setValidatedVideos] = useState<VideoAttempt[]>([]);
+  const [videoHistoryState, setVideoHistoryState] = useState<VideoHistoryState>(syntheticPreview ? 'anonymous' : 'loading');
 
   useEffect(() => {
     if (syntheticPreview) return undefined;
@@ -138,58 +137,121 @@ export function LandingPage() {
     return () => { active = false; };
   }, [syntheticPreview]);
 
-  const currentCycle = syntheticPreview || data?.syntheticPreview ? null : data?.current ?? null;
-  const rankingRows = syntheticPreview || data?.syntheticPreview ? [] : data?.rows ?? [];
+  useEffect(() => {
+    if (syntheticPreview) return undefined;
+    let active = true;
+    void apiRequest<VideoHistoryResponse>('/video/history?limit=5')
+      .then((response) => {
+        if (!active) return;
+        const attempts = Array.isArray(response.attempts) ? response.attempts : [];
+        setValidatedVideos(attempts.filter((attempt) => attempt.state === 'validated').slice(0, 5));
+        setVideoHistoryState('ready');
+      })
+      .catch((requestError: unknown) => {
+        if (!active) return;
+        setVideoHistoryState(requestError instanceof ApiError && requestError.status === 401 ? 'anonymous' : 'unavailable');
+      });
+    return () => { active = false; };
+  }, [syntheticPreview]);
+
+  const publicSynthetic = syntheticPreview || data?.syntheticPreview === true;
+  const currentCycle = publicSynthetic ? null : data?.current ?? null;
+  const rankingRows = publicSynthetic ? [] : data?.rows ?? [];
   const progress = currentCycle ? calculateProgress(currentCycle.validatedAds, currentCycle.goalAds) : null;
-  const providerStatus = providers.length === 0
+  const providerCount = providers.length;
+  const providerStatus = providerCount === 0
     ? 'Aucun fournisseur public connecté.'
     : 'Sources publicitaires à vérifier.';
-  const providerStatusShort = providers.length === 0 ? 'NON CONNECTÉ' : 'À VÉRIFIER';
-  const activityMessage = memberActivityMessage(memberState, memberActivity.length, memberCycleNumber, syntheticPreview);
-  const activityValue = renderValueForMember(memberState, memberActivity.length, memberCycleNumber, syntheticPreview);
-  const rewardStatus = syntheticPreview || data?.syntheticPreview
+  const providerStatusShort = providerCount === 0 ? 'NON CONNECTÉ' : 'À VÉRIFIER';
+  const personalRankValue = publicSynthetic
+    ? '—'
+    : memberState === 'loading' ? '…'
+      : memberState === 'ready' && memberCycleNumber !== null && memberRank !== null ? `#${numberFormat.format(memberRank)}` : '—';
+  const personalRankDetail = publicSynthetic
+    ? 'Rang réel masqué dans cet aperçu.'
+    : memberState === 'loading' ? 'Lecture du rang côté serveur…'
+      : memberState === 'anonymous' ? 'Connexion requise pour consulter votre rang.'
+        : memberState === 'unavailable' ? 'Rang personnel indisponible; aucune donnée locale ne le remplace.'
+          : memberCycleNumber === null ? 'Aucun cycle personnel actif.'
+            : memberRank === null ? 'Aucun rang renvoyé pour le cycle actuel.'
+              : `Cycle #${String(memberCycleNumber).padStart(4, '0')} · serveur`;
+  const validatedVideosValue = publicSynthetic
+    ? '—'
+    : videoHistoryState === 'loading' ? '…'
+      : videoHistoryState === 'ready' ? numberFormat.format(validatedVideos.length) : '—';
+  const validatedVideosDetail = publicSynthetic
+    ? 'Journal réel masqué dans cet aperçu.'
+    : videoHistoryState === 'loading' ? 'Lecture du journal serveur…'
+      : videoHistoryState === 'anonymous' ? 'Connexion requise pour consulter le journal.'
+        : videoHistoryState === 'unavailable' ? 'Journal indisponible; aucune donnée locale ne le remplace.'
+          : validatedVideos.length === 0 ? 'Aucune vidéo validée dans les dernières tentatives.'
+            : `Confirmées côté serveur · ${validatedVideos.length} résultat${validatedVideos.length === 1 ? '' : 's'} récent${validatedVideos.length === 1 ? '' : 's'}.`;
+  const currentCycleValue = publicSynthetic
+    ? '—'
+    : loading && !data ? '…'
+      : currentCycle ? `#${String(currentCycle.cycleNumber).padStart(4, '0')}` : '—';
+  const currentCycleDetail = publicSynthetic
+    ? 'Données de cycle masquées dans cet aperçu.'
+    : currentCycle ? `${numberFormat.format(currentCycle.validatedAds)} / ${numberFormat.format(currentCycle.goalAds)} vidéos confirmées.`
+      : loading && !data ? 'Lecture des données serveur…'
+        : !data ? 'Progression indisponible; aucun cycle supposé.' : 'Aucun cycle actif.';
+  const rewardStatus = publicSynthetic
     ? 'Données masquées'
     : loading && !data ? 'Lecture…'
       : !data ? 'Indisponible'
         : currentCycle ? 'Aucune attribution' : 'Aucun cycle actif';
-  const rewardDetail = syntheticPreview || data?.syntheticPreview
+  const rewardDetail = publicSynthetic
     ? 'Les données de récompense synthétiques ne sont pas affichées.'
     : loading && !data ? 'Lecture des données du cycle…'
       : !data ? error || 'Les données de récompenses sont indisponibles.'
         : currentCycle ? 'Barème indicatif; aucune attribution individuelle n’est communiquée ici.'
           : 'Aucun cycle actif ne fournit de montant à afficher.';
-  const userRankLabel = memberState === 'ready'
-    ? memberCycleNumber === null ? 'Aucun cycle actif' : memberRank === null ? 'Sans rang' : `Rang ${memberRank}`
-    : syntheticPreview ? 'Aucune donnée réelle dans cet aperçu' : memberState === 'anonymous' ? 'Connexion requise' : memberState === 'unavailable' ? 'Indisponible' : 'Lecture…';
+  const userRankLabel = publicSynthetic
+    ? 'Aucune donnée réelle dans cet aperçu'
+    : memberState === 'ready'
+      ? memberCycleNumber === null ? 'Aucun cycle actif' : memberRank === null ? 'Sans rang' : `Rang ${memberRank}`
+      : memberState === 'anonymous' ? 'Connexion requise' : memberState === 'unavailable' ? 'Indisponible' : 'Lecture…';
 
   return (
     <div className="takecash-landing">
       <div className="tc-home-atmosphere" aria-hidden="true" />
       <header className="tc-home-header">
-        <Logo light />
+        <div className="tc-home-brand">
+          <Logo light />
+          <span className="tc-home-brand__descriptor">PUBLICITÉS · VALIDATION CÔTÉ SERVEUR</span>
+        </div>
         <nav className="tc-home-header__links" aria-label="Navigation principale">
           <a href="#fonctionnement">Fonctionnement</a>
           <a href="#cycle">Classement</a>
           <Link to="/app/recompenses">Récompenses</Link>
         </nav>
         <div className="tc-home-header__actions">
-          <Link className="tc-home-balance" to="/app/portefeuille" aria-label="Solde indisponible, aucun portefeuille relié">
-            <WalletCards size={17} aria-hidden="true" />
-            <span><small>MON SOLDE</small><strong>Indisponible</strong></span>
-          </Link>
+          {!syntheticPreview && <Link className="tc-home-login" to="/compte?mode=login">Connexion</Link>}
           <AssistantShortcut label="Aide" />
           <ThemeToggle />
           <Link className="tc-home-profile" to="/app/profil" aria-label={accountName ? `Ouvrir le profil de ${accountName}` : 'Ouvrir le profil'} title="Profil"><UserRound size={18} aria-hidden="true" /></Link>
-          {!syntheticPreview && <Link className="tc-home-login" to="/compte?mode=login">Connexion</Link>}
         </div>
       </header>
 
       <main className="tc-home-main">
+        <section className="tc-home-real-strip" aria-label="Solde et rang réels">
+          <Link className="tc-home-real-card" to="/app/portefeuille" aria-label="Ouvrir le portefeuille. Solde réel indisponible, aucun portefeuille relié.">
+            <span className="tc-home-real-card__icon"><WalletCards size={18} aria-hidden="true" /></span>
+            <span className="tc-home-real-card__copy"><small>SOLDE RÉEL</small><strong>— <span>€</span></strong><em>Aucun portefeuille relié</em></span>
+            <ArrowUpRight className="tc-home-real-card__arrow" size={16} aria-hidden="true" />
+          </Link>
+          <Link className="tc-home-real-card tc-home-real-card--rank" to="/app/classement" aria-label={`Ouvrir le classement. ${personalRankDetail}`}>
+            <span className="tc-home-real-card__icon"><Trophy size={18} aria-hidden="true" /></span>
+            <span className="tc-home-real-card__copy"><small>RANG PERSONNEL RÉEL</small><strong>{personalRankValue}</strong><em>{personalRankDetail}</em></span>
+            <ArrowUpRight className="tc-home-real-card__arrow" size={16} aria-hidden="true" />
+          </Link>
+        </section>
+
         <section className="tc-home-hero" aria-labelledby="tc-home-title">
           <div className="tc-home-hero__copy">
             <span className="tc-home-eyebrow"><i aria-hidden="true" /> PUBLICITÉS · VALIDATION CÔTÉ SERVEUR</span>
-            <h1 id="tc-home-title">Regardez des publicités.<br /> <span>Seules les validations réelles comptent.</span></h1>
-            <p>Une activité ne compte qu’après confirmation du fournisseur puis validation par le serveur. Aucune publicité, aucun gain ni paiement n’est simulé.</p>
+            <h1 id="tc-home-title"><span>REGARDE</span><span>GAGNE</span><span>RECOMMENCE</span></h1>
+            <p>Chaque vidéo compte uniquement après une validation réelle côté serveur. Aucun gain n’est simulé; les offres et les récompenses dépendent des données effectivement disponibles.</p>
             <Link className="tc-home-inventory-inline" to="/app/gagner" aria-label="Consulter le catalogue publicitaire, disponibilité non communiquée">
               <span className="tc-home-inventory-inline__icon"><Video size={17} aria-hidden="true" /></span>
               <span><strong>Disponibilité non communiquée</strong><small>{providerStatus}</small></span>
@@ -215,7 +277,7 @@ export function LandingPage() {
 
           <div className="tc-home-hero__lower">
             <div className="tc-home-hero__actions">
-              <Link className="tc-home-primary-action" to="/app/gagner"><Video size={19} aria-hidden="true" /><span>CONSULTER LE CATALOGUE</span><ArrowUpRight size={17} aria-hidden="true" /></Link>
+              <Link className="tc-home-primary-action" to="/app/gagner"><Video size={19} aria-hidden="true" /><span>REGARDER LES PUBLICITÉS</span><ArrowUpRight size={17} aria-hidden="true" /></Link>
               <Link className="tc-home-secondary-action" to="/app/classement">Voir le classement <ArrowRight size={16} aria-hidden="true" /></Link>
               <a className="tc-home-secondary-action" href="#fonctionnement">Comment ça marche <ArrowRight size={16} aria-hidden="true" /></a>
             </div>
@@ -223,31 +285,55 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="tc-home-snapshot" aria-label="Aperçu des données réelles">
-          <article className="tc-home-snapshot-card tc-home-snapshot-card--balance">
-            <span className="tc-home-snapshot-card__icon"><CircleDollarSign size={19} aria-hidden="true" /></span>
-            <span className="tc-home-snapshot-card__label">SOLDE RÉEL</span>
-            <strong>— <small>€</small></strong>
-            <p>Aucun portefeuille ni solde de paiement n’est relié.</p>
-            <Link to="/app/portefeuille">Détails du portefeuille <ArrowRight size={14} aria-hidden="true" /></Link>
+        <section className="tc-home-snapshot" aria-label="Indicateurs réels de vidéos, cycle et récompenses">
+          <article className="tc-home-snapshot-card tc-home-snapshot-card--catalogue">
+            <span className="tc-home-snapshot-card__icon"><Video size={19} aria-hidden="true" /></span>
+            <span className="tc-home-snapshot-card__label">CATALOGUE PUBLICITAIRE</span>
+            <strong className="tc-home-snapshot-card__text-value">{providerCount === 0 ? 'Non connecté' : 'À vérifier'}</strong>
+            <p>{providerStatus}</p>
+            <Link to="/app/gagner">Voir les vidéos <ArrowRight size={14} aria-hidden="true" /></Link>
           </article>
-          <article className="tc-home-snapshot-card tc-home-snapshot-card--activity">
-            <span className="tc-home-snapshot-card__icon"><Clock3 size={19} aria-hidden="true" /></span>
-            <span className="tc-home-snapshot-card__label">VOS VALIDATIONS RÉCENTES</span>
-            <strong>{activityValue}</strong>
-            <p>{activityMessage}</p>
-            {memberState === 'ready' && memberActivity.length > 0 && <ul className="tc-home-activity-list" aria-label="Dernières validations confirmées">{memberActivity.slice(0, 2).map((entry) => <li key={entry.id}><BadgeCheck size={14} aria-hidden="true" /><span>Validée par le serveur</span><time dateTime={entry.at}>{dateLabel(entry.at)}</time></li>)}</ul>}
-            {memberState === 'anonymous' && !syntheticPreview
-              ? <Link to="/compte?mode=login">Se connecter <ArrowRight size={14} aria-hidden="true" /></Link>
-              : <Link to="/app/historique">Ouvrir l’historique <ArrowRight size={14} aria-hidden="true" /></Link>}
+          <article className="tc-home-snapshot-card tc-home-snapshot-card--videos">
+            <span className="tc-home-snapshot-card__icon"><BadgeCheck size={19} aria-hidden="true" /></span>
+            <span className="tc-home-snapshot-card__label">VIDÉOS VALIDÉES</span>
+            <strong>{validatedVideosValue}</strong>
+            <p>{validatedVideosDetail}</p>
+            <Link to="/app/historique">Ouvrir l’historique <ArrowRight size={14} aria-hidden="true" /></Link>
+          </article>
+          <article className="tc-home-snapshot-card tc-home-snapshot-card--cycle">
+            <span className="tc-home-snapshot-card__icon"><Activity size={19} aria-hidden="true" /></span>
+            <span className="tc-home-snapshot-card__label">CYCLE ACTUEL</span>
+            <strong>{currentCycleValue}</strong>
+            <p>{currentCycleDetail}</p>
+            <Link to="/app/classement">Voir le classement <ArrowRight size={14} aria-hidden="true" /></Link>
           </article>
           <article className="tc-home-snapshot-card tc-home-snapshot-card--rewards">
-            <span className="tc-home-snapshot-card__icon"><Trophy size={19} aria-hidden="true" /></span>
+            <span className="tc-home-snapshot-card__icon"><Gift size={19} aria-hidden="true" /></span>
             <span className="tc-home-snapshot-card__label">RÉCOMPENSES DU CYCLE</span>
             <strong className="tc-home-snapshot-card__text-value">{rewardStatus}</strong>
             <p>{rewardDetail}</p>
             <Link to="/app/recompenses">Voir les conditions <ArrowRight size={14} aria-hidden="true" /></Link>
           </article>
+        </section>
+
+        <section className="tc-home-latest-videos" aria-labelledby="tc-home-latest-title">
+          <div className="tc-home-section-heading">
+            <div><span className="tc-home-section-kicker">JOURNAL SERVEUR</span><h2 id="tc-home-latest-title">Dernières vidéos validées</h2></div>
+            <Link to="/app/historique">Historique complet <ArrowRight size={15} aria-hidden="true" /></Link>
+          </div>
+          <div className="tc-home-latest-videos__panel">
+            {publicSynthetic
+              ? <p className="tc-home-latest-videos__state" role="status"><LockKeyhole size={17} aria-hidden="true" /> Le journal réel est masqué dans cet aperçu synthétique.</p>
+              : videoHistoryState === 'loading' ? <p className="tc-home-latest-videos__state" role="status"><Clock3 size={17} aria-hidden="true" /> Lecture des validations reçues par le serveur…</p>
+                : videoHistoryState === 'anonymous' ? <p className="tc-home-latest-videos__state"><LockKeyhole size={17} aria-hidden="true" /> Connectez-vous pour consulter vos dernières vidéos validées. <Link to="/compte?mode=login">Se connecter <ArrowRight size={14} aria-hidden="true" /></Link></p>
+                  : videoHistoryState === 'unavailable' ? <p className="tc-home-latest-videos__state" role="status"><CircleAlert size={17} aria-hidden="true" /> Journal indisponible; aucune donnée locale ne le remplace.</p>
+                    : validatedVideos.length === 0 ? <p className="tc-home-latest-videos__state"><Clock3 size={17} aria-hidden="true" /> Aucune vidéo validée pour le moment.</p>
+                      : <ol className="tc-home-latest-list" aria-label="Dernières vidéos confirmées par le serveur">{validatedVideos.slice(0, 3).map((attempt) => <li key={attempt.id}>
+                        <span className="tc-home-latest-list__icon"><BadgeCheck size={17} aria-hidden="true" /></span>
+                        <span className="tc-home-latest-list__copy"><strong>Vidéo validée</strong><small>{dateLabel(attempt.validatedAt ?? attempt.countedAt ?? attempt.completedAt ?? attempt.startedAt)}{attempt.cycleNumber ? ` · cycle #${attempt.cycleNumber}` : ''}</small></span>
+                        <span className="tc-home-latest-list__status">CONFIRMÉE</span>
+                      </li>)}</ol>}
+          </div>
         </section>
 
         <section className="tc-home-cycle" id="cycle" aria-labelledby="tc-home-cycle-title">
@@ -306,8 +392,9 @@ export function LandingPage() {
 
       <nav className="tc-home-bottom-nav" aria-label="Navigation rapide">
         <Link className="is-active" to="/" aria-current="page"><Home size={19} aria-hidden="true" /><span>Accueil</span></Link>
-        <Link to="/app/gagner"><Video size={19} aria-hidden="true" /><span>Publicités</span></Link>
+        <Link to="/app/gagner"><Video size={19} aria-hidden="true" /><span>Vidéos</span></Link>
         <Link to="/app/classement"><Trophy size={19} aria-hidden="true" /><span>Classement</span></Link>
+        <Link to="/app/recompenses"><Gift size={19} aria-hidden="true" /><span>Récompenses</span></Link>
         <Link to="/app/profil"><UserRound size={19} aria-hidden="true" /><span>Profil</span></Link>
       </nav>
     </div>

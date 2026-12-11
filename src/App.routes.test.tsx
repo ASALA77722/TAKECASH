@@ -31,8 +31,10 @@ describe('routes de la plateforme', () => {
   it('met le visionnage publicitaire et ses conditions réelles au premier plan sur l’accueil', () => {
     const markup = renderRoute('/');
 
-    expect(markup).toContain('Regardez des publicités.');
-    expect(markup).toContain('CONSULTER LE CATALOGUE');
+    expect(markup).toContain('REGARDE');
+    expect(markup).toContain('GAGNE');
+    expect(markup).toContain('RECOMMENCE');
+    expect(markup).toContain('REGARDER LES PUBLICITÉS');
     expect(markup).toContain('href="/app/gagner"');
     expect(markup).toContain('Disponibilité non communiquée');
     expect(markup).toContain('Aucun fournisseur public connecté.');
@@ -70,26 +72,27 @@ describe('routes de la plateforme', () => {
     expect(markup).toContain('ne peut créditer un visionnage');
   });
 
-  it('garde trois raccourcis mobiles lisibles et expose les autres rubriques dans le menu Plus', () => {
+  it('garde cinq destinations prioritaires dans la barre mobile et conserve le reste dans le menu', () => {
     const markup = renderRoute('/app/gagner');
     const quickNavigation = markup.match(/<nav\b(?=[^>]*aria-label="Navigation rapide")[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
     const primaryNavigation = markup.match(/<nav\b(?=[^>]*aria-label="Navigation principale")[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
 
-    expect(quickNavigation.match(/<a\b/g)).toHaveLength(3);
+    expect(quickNavigation.match(/<a\b/g)).toHaveLength(5);
     expect(quickNavigation).toContain('href="/app"');
     expect(quickNavigation).toContain('href="/app/gagner"');
     expect(quickNavigation).toContain('href="/app/classement"');
-    expect(quickNavigation).not.toContain('href="/app/recompenses"');
-    expect(quickNavigation).not.toContain('href="/app/profil"');
+    expect(quickNavigation).toContain('href="/app/recompenses"');
+    expect(quickNavigation).toContain('href="/app/profil"');
     expect(quickNavigation).not.toContain('href="/app/historique"');
     expect(quickNavigation).toContain('mobile-bottom-nav__item--featured');
-    expect(quickNavigation).toContain('aria-label="Ouvrir toutes les rubriques"');
+    expect(quickNavigation).not.toContain('Ouvrir toutes les rubriques');
     expect(primaryNavigation).toContain('href="/app/recompenses"');
     expect(primaryNavigation).toContain('href="/app/historique"');
     expect(markup).toContain('class="assistant-shortcut"');
     expect(markup).not.toContain('class="assistant-launcher"');
     expect(markup).not.toContain('topbar-video-link');
-    expect(markup).not.toContain('topbar-profile-link');
+    expect(markup).toContain('mobile-profile-button');
+    expect(markup).toContain('id="mobile-menu-dialog"');
   });
 
   it.each(appRoutes)('%s se résout dans le shell membre et indique le lien actif', (path) => {

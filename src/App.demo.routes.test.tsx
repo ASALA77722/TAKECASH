@@ -53,7 +53,7 @@ describe('routes de l’aperçu public Cloudflare', () => {
     vi.stubEnv('VITE_SYNTHETIC_PREVIEW', 'true');
     const markup = renderDemoRoute('/');
 
-    expect(markup).toContain('CONSULTER LE CATALOGUE');
+    expect(markup).toContain('REGARDER LES PUBLICITÉS');
     expect(markup).toContain('Disponibilité non communiquée');
     expect(markup).toContain('Aucun fournisseur public connecté.');
     expect(markup).not.toContain('0 publicités disponibles');
