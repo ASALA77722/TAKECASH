@@ -38,7 +38,7 @@ Dans les réglages de build Cloudflare, le **répertoire de travail doit être l
 npm ci --prefix .. && npm run build:cloudflare --prefix ..
 ```
 
-`build:cloudflare` lance le contrôle TypeScript et produit les fichiers dans `cloudflare-demo/site/` (ignoré par Git). Vite utilise uniquement `cloudflare-demo/env/`, ne charge pas les `.env` du dépôt et ne publie aucune variable `VITE_*` héritée. Le build ne lit ni `.env`, ni `.data`, ni SQLite/D1.
+`build:cloudflare` lance le contrôle TypeScript et produit les fichiers dans `cloudflare-demo/site/` (ignoré par Git). Vite utilise uniquement `cloudflare-demo/env/` et `cloudflare-demo/public/`, ne charge pas les `.env` du dépôt et ne publie aucune variable `VITE_*` héritée. Les assets statiques partagés par l’accueil, dont la couronne 3D, doivent donc aussi être présents dans `cloudflare-demo/public/assets/`. Le build ne lit ni `.env`, ni `.data`, ni SQLite/D1.
 
 Pour parcourir le site localement, y compris les quatre routes API synthétiques :
 
