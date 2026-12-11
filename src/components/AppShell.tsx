@@ -17,6 +17,7 @@ import {
   WalletCards,
   X,
 } from 'lucide-react';
+import { AssistantShortcut } from './LocalAssistant';
 import { Logo, ThemeToggle } from './UI';
 
 const memberLinks = [
@@ -28,9 +29,13 @@ const memberLinks = [
   { to: '/app/profil', label: 'Profil', icon: UserRound },
 ];
 
-// Keep the five most-used destinations legible on small touch screens. The full
-// navigation (including the history) remains available from the mobile drawer.
-const mobileQuickLinks = memberLinks.filter(({ to }) => to !== '/app/historique');
+// Keep the most-used destinations comfortable on narrow phones. The complete
+// navigation remains available from the clearly labelled Plus drawer.
+const mobileQuickLinks = [
+  { to: '/app', label: 'Accueil', icon: LayoutDashboard, end: true },
+  { to: '/app/gagner', label: 'Vidéos', icon: Video, featured: true },
+  { to: '/app/classement', label: 'Rangs', icon: Trophy },
+];
 
 const secondaryLinks = [
   { to: '/app/portefeuille', label: 'Portefeuille', icon: WalletCards },
@@ -223,6 +228,7 @@ export function AppShell() {
           </div>
           <div className="app-topbar__actions">
             <span className="topbar-preview-label"><span /> {syntheticPreview ? 'APERÇU PUBLIC' : 'PRÉ-LANCEMENT'}</span>
+            <AssistantShortcut label="Aide" />
             <ThemeToggle />
           </div>
         </header>
@@ -267,10 +273,22 @@ export function AppShell() {
             title={label}
             className={({ isActive }) => `mobile-bottom-nav__item${isActive ? ' is-active' : ''}${featured ? ' mobile-bottom-nav__item--featured' : ''}`}
           >
-            <Icon size={18} aria-hidden="true" />
+            <Icon size={21} aria-hidden="true" />
             <span>{label}</span>
           </NavLink>
         ))}
+        <button
+          type="button"
+          className={`mobile-bottom-nav__item mobile-bottom-nav__more${menuOpen ? ' is-active' : ''}`}
+          aria-label="Ouvrir toutes les rubriques"
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
+          aria-controls="mobile-menu-dialog"
+          onClick={() => setMenuOpen(true)}
+        >
+          <Menu size={21} aria-hidden="true" />
+          <span>Plus</span>
+        </button>
       </nav>
     </div>
   );

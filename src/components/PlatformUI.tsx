@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 export function SignalTag({
   children,
@@ -39,6 +39,44 @@ export function StatTile({
       <div className="stat-tile__value">{value}</div>
       {detail && <p className="stat-tile__detail">{detail}</p>}
     </article>
+  );
+}
+
+export function ProgressRing({
+  value,
+  max,
+  label,
+  valueLabel,
+  emptyLabel,
+}: {
+  value: number | null;
+  max: number;
+  label: string;
+  valueLabel: string;
+  emptyLabel: string;
+}) {
+  const hasValue = value !== null && Number.isFinite(value) && Number.isFinite(max) && max > 0;
+  const safeValue = hasValue ? Math.max(0, Math.min(value, max)) : 0;
+  const percentage = hasValue ? safeValue / max * 100 : 0;
+  const style = { '--ring-value': `${percentage}%` } as CSSProperties;
+
+  return (
+    <div
+      className={`progress-ring${hasValue ? '' : ' is-idle'}`}
+      role={hasValue ? 'progressbar' : 'img'}
+      aria-label={hasValue ? label : `${label} : ${emptyLabel}`}
+      aria-valuemin={hasValue ? 0 : undefined}
+      aria-valuemax={hasValue ? max : undefined}
+      aria-valuenow={hasValue ? safeValue : undefined}
+      aria-valuetext={hasValue ? `${valueLabel} de l’objectif` : undefined}
+      style={style}
+    >
+      <span className="progress-ring__track" aria-hidden="true" />
+      <span className="progress-ring__copy" aria-hidden="true">
+        <strong>{hasValue ? valueLabel : emptyLabel}</strong>
+        <span>{hasValue ? 'atteint' : 'état'}</span>
+      </span>
+    </div>
   );
 }
 

@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowUpRight, Clock3, FileText, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { AssistantShortcut } from '../components/LocalAssistant';
 import { Logo, ThemeToggle } from '../components/UI';
 
 export function PrivacyPage() {
@@ -17,6 +18,7 @@ export function PrivacyPage() {
             <a href="#droits">Demandes</a>
           </nav>
           <div className="public-header__actions">
+            <AssistantShortcut label="Aide" />
             <ThemeToggle />
             <Link className="account-header-login" to="/">Accueil</Link>
             {!syntheticPreview && <Link className="button button--dark button--small" to="/compte?mode=login">Connexion <ArrowUpRight size={14} /></Link>}

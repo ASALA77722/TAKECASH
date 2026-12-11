@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ArrowLeft, CheckCircle2, CircleAlert, Clock3, Copy, FileText, KeyRound, LockKeyhole, RefreshCw, ShieldCheck, Trophy, Users, WalletCards } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { AssistantShortcut } from '../components/LocalAssistant';
 import { ApiError, apiRequest } from '../lib/api';
 
 type ApiUser = { id: string; email: string; pseudonym: string | null; role: 'member' | 'admin'; createdAt: string };
@@ -931,6 +932,7 @@ export function SecureAdminPage() {
         <header className="lb-admin-header">
           <Link to="/admin" className="lb-admin-back"><ArrowLeft size={15}/> Aperçu opérateur</Link>
           <div className="lb-admin-brand"><span><Trophy size={16}/></span> CLASSEMENTS · ADMIN SERVEUR</div>
+          <AssistantShortcut label="Aide" />
           {user?.role === 'admin' ? <button type="button" className="secure-admin-top-button" onClick={logout} disabled={busy}>Déconnexion · {user.pseudonym || user.email}</button> : <span className="lb-admin-readonly"><LockKeyhole size={13}/> Session requise</span>}
         </header>
 

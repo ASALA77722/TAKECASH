@@ -119,6 +119,10 @@ test('Vite isolates build variables and does not load repository .env files', ()
   assert.doesNotMatch(config, /mergeConfig|baseConfig|process\.env/);
 });
 
+test('Cloudflare static assets include the dashboard hero image required by the shared UI', () => {
+  assert.equal(existsSync(new URL('../public/assets/takecash-hero-orbit-cutout.webp', import.meta.url)), true);
+});
+
 test('Cloudflare npm builds use the synchronized repository-root manifest and lockfile', () => {
   const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
   const lock = JSON.parse(readFileSync(new URL('../../package-lock.json', import.meta.url), 'utf8'));

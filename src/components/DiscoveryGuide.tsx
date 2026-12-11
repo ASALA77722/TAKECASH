@@ -56,7 +56,7 @@ export function DiscoveryGuide() {
 
       <div className="discovery-guide__content" key={`${selectedId ?? 'choose'}-${step}`} aria-live="polite">
         {step === 1 && <>
-          <h1 id="discovery-title">Bienvenue sur TAKECASH. Que souhaitez-vous découvrir ?</h1>
+          <h2 id="discovery-title">Bienvenue sur TAKECASH. Que souhaitez-vous découvrir ?</h2>
           <p className="discovery-guide__lead">Choisissez un sujet. Vous pouvez revenir en arrière, changer de choix ou passer directement à l’aperçu.</p>
           <div className="discovery-choice-grid">
             {discoveryTracks.map(({ id, label, choiceDescription, icon: Icon }) => <button type="button" className="discovery-choice" key={id} onClick={() => choose(id)}>

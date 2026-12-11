@@ -53,6 +53,7 @@ describe('routes de la plateforme', () => {
   it('garde le lecteur vidéo vide et explicite sans fournisseur connecté', () => {
     const markup = renderRoute('/app/gagner');
 
+    expect(markup).toContain('0 fournisseurs connectés');
     expect(markup).toContain('Aucune vidéo disponible pour le moment.');
     expect(markup).toContain('Le catalogue publicitaire sera accessible lorsque notre fournisseur sera opérationnel.');
     expect(markup).toContain('Lecture indisponible');
@@ -60,20 +61,24 @@ describe('routes de la plateforme', () => {
     expect(markup).toContain('ne peut créditer un visionnage');
   });
 
-  it('garde cinq raccourcis mobiles lisibles et laisse l’historique dans le menu complet', () => {
+  it('garde trois raccourcis mobiles lisibles et expose les autres rubriques dans le menu Plus', () => {
     const markup = renderRoute('/app/gagner');
     const quickNavigation = markup.match(/<nav\b(?=[^>]*aria-label="Navigation rapide")[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
     const primaryNavigation = markup.match(/<nav\b(?=[^>]*aria-label="Navigation principale")[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
 
-    expect(quickNavigation.match(/<a\b/g)).toHaveLength(5);
+    expect(quickNavigation.match(/<a\b/g)).toHaveLength(3);
     expect(quickNavigation).toContain('href="/app"');
     expect(quickNavigation).toContain('href="/app/gagner"');
     expect(quickNavigation).toContain('href="/app/classement"');
-    expect(quickNavigation).toContain('href="/app/recompenses"');
-    expect(quickNavigation).toContain('href="/app/profil"');
+    expect(quickNavigation).not.toContain('href="/app/recompenses"');
+    expect(quickNavigation).not.toContain('href="/app/profil"');
     expect(quickNavigation).not.toContain('href="/app/historique"');
     expect(quickNavigation).toContain('mobile-bottom-nav__item--featured');
+    expect(quickNavigation).toContain('aria-label="Ouvrir toutes les rubriques"');
+    expect(primaryNavigation).toContain('href="/app/recompenses"');
     expect(primaryNavigation).toContain('href="/app/historique"');
+    expect(markup).toContain('class="assistant-shortcut"');
+    expect(markup).not.toContain('class="assistant-launcher"');
     expect(markup).not.toContain('topbar-video-link');
     expect(markup).not.toContain('topbar-profile-link');
   });

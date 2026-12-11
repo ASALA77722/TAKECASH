@@ -1,4 +1,5 @@
 import { CircleAlert, LockKeyhole, Play, ShieldCheck, Video } from 'lucide-react';
+import { OrbitalScene } from './OrbitalScene';
 import type { VideoAvailability } from '../domain/video';
 
 export function VideoPlayerSurface({
@@ -19,8 +20,7 @@ export function VideoPlayerSurface({
         <span className={`video-player-status${unavailable ? ' is-unavailable' : ''}`}><i aria-hidden="true" />{unavailable ? 'Indisponible' : 'Catalogue connecté'}</span>
       </div>
       <div className={`video-player-screen${unavailable ? ' video-player-screen--empty' : ''}`} role="group" aria-labelledby="video-player-title" aria-describedby="video-player-description">
-        <span className="video-player-screen__ring video-player-screen__ring--outer" aria-hidden="true" />
-        <span className="video-player-screen__ring video-player-screen__ring--inner" aria-hidden="true" />
+        <OrbitalScene variant="video" />
         <div className="video-player-screen__content">
           <span className="video-player-screen__icon"><Video size={25} strokeWidth={1.7} aria-hidden="true" /></span>
           <span className="video-player-screen__eyebrow">CATALOGUE · {providerCount} FOURNISSEUR{providerCount === 1 ? '' : 'S'}</span>

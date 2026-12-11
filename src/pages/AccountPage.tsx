@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, CircleAlert, KeyRound, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { AssistantShortcut } from '../components/LocalAssistant';
 import { Logo, ThemeToggle } from '../components/UI';
 import { ApiError, apiRequest } from '../lib/api';
 
@@ -235,7 +236,7 @@ export function AccountPage() {
     <main className="account-page">
       <header className="account-header">
         <Logo />
-        <div className="account-header__actions"><ThemeToggle /><Link className="account-back-link" to="/"><ArrowLeft size={15} /> Accueil</Link></div>
+        <div className="account-header__actions"><AssistantShortcut label="Aide" /><ThemeToggle /><Link className="account-back-link" to="/"><ArrowLeft size={15} /> Accueil</Link></div>
       </header>
       <div className="account-layout">
         <section className="account-story" aria-labelledby="account-story-title">
