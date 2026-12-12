@@ -36,8 +36,6 @@ const mobileQuickLinks = [
   { to: '/app', label: 'Accueil', icon: LayoutDashboard, end: true },
   { to: '/app/gagner', label: 'Vidéos', icon: Video, featured: true },
   { to: '/app/classement', label: 'Classement', icon: Trophy },
-  { to: '/app/recompenses', label: 'Récompenses', icon: Gift },
-  { to: '/app/profil', label: 'Profil', icon: UserRound },
 ];
 
 const secondaryLinks = [
@@ -130,6 +128,7 @@ export function AppShell() {
   const mobileMenuRef = useRef<HTMLElement>(null);
   const pageTitle = pageTitles[location.pathname] ?? 'Espace membre';
   const isLeaderboardRoute = location.pathname === '/app/classement';
+  const plusIsActive = !mobileQuickLinks.some(({ to, end }) => end ? location.pathname === to : location.pathname === to || location.pathname.startsWith(`${to}/`));
 
   useEffect(() => {
     setMenuOpen(false);
@@ -294,6 +293,19 @@ export function AppShell() {
             <span>{label}</span>
           </NavLink>
         ))}
+        <button
+          type="button"
+          className={`mobile-bottom-nav__item mobile-bottom-nav__more${plusIsActive || menuOpen ? ' is-active' : ''}`}
+          aria-label="Ouvrir Plus"
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
+          aria-controls="mobile-menu-dialog"
+          title="Plus"
+          onClick={() => setMenuOpen((current) => !current)}
+        >
+          <Menu size={21} aria-hidden="true" />
+          <span>Plus</span>
+        </button>
       </nav>
     </div>
   );

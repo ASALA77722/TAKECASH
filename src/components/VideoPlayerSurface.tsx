@@ -45,7 +45,7 @@ export function VideoPlayerSurface({
         <span className="video-player-screen__corner video-player-screen__corner--br" aria-hidden="true" />
       </div>
       <div className="video-player-card__foot">
-        <span><ShieldCheck size={14} aria-hidden="true" /> Pas de lecture ou de crédit déclenché par le navigateur</span>
+        <span><ShieldCheck size={14} aria-hidden="true" /> Le navigateur ne peut créditer un visionnage</span>
         <span>{unavailable ? 'Catalogue indisponible' : 'Quantité non communiquée'}</span>
       </div>
       {!available && <div className="video-player-card__help">

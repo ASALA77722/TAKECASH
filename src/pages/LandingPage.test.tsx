@@ -1,9 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
-
-const useLeaderboard = vi.hoisted(() => vi.fn());
-vi.mock('../hooks/usePublicLeaderboard', () => ({ usePublicLeaderboard: useLeaderboard }));
 
 import { LocalAssistantProvider } from '../components/LocalAssistant';
 import { ThemeProvider } from '../components/ThemeProvider';
@@ -21,89 +18,63 @@ function renderPage() {
   );
 }
 
-beforeEach(() => useLeaderboard.mockReturnValue({ data: null, loading: true, error: '' }));
-
 describe('accueil public TAKECASH', () => {
-  it('met les publicités au premier plan et expose les limites réelles du catalogue et du solde', () => {
+  it('explique le lien publicité-validation avant de placer le catalogue juste après', () => {
     const markup = renderPage();
 
-    expect(markup).toContain('REGARDE');
-    expect(markup).toContain('GAGNE');
-    expect(markup).toContain('RECOMMENCE');
-    expect(markup).toContain('REGARDER LES PUBLICITÉS');
-    expect(markup).toContain('Disponibilité non communiquée');
+    expect(markup).toContain('Une pub réelle.');
+    expect(markup).toContain('Un visionnage.');
+    expect(markup).toContain('Une validation.');
+    expect(markup).toContain('confirmation du fournisseur, puis le contrôle du serveur');
+    expect(markup).toContain('href="#catalogue"');
     expect(markup).toContain('href="/app/gagner"');
-    expect(markup).toContain('href="#fonctionnement"');
+    expect(markup.indexOf('class="audit-hero"')).toBeLessThan(markup.indexOf('id="catalogue"'));
+    expect(markup).toContain('Catalogue publicitaire');
+    expect(markup).toContain('Disponibilité non communiquée');
     expect(markup).toContain('Aucun fournisseur public connecté.');
+    expect(markup).toContain('Nombre d’annonces non communiqué; aucun contenu n’est simulé.');
+    expect(markup).toContain('Lecture indisponible');
+    expect(markup).toContain('Aucun lecteur réel n’est branché dans cet aperçu.');
+    expect(markup).not.toContain('REGARDER LES PUBLICITÉS');
     expect(markup).not.toContain('0 publicités disponibles');
-    expect(markup).not.toContain('Zéro publicité disponible');
-    expect(markup).toContain('Aucun portefeuille relié');
-    expect(markup).toContain('RANG PERSONNEL RÉEL');
-    expect(markup).toContain('Dernières vidéos validées');
-    expect(markup).toContain('Non connecté');
-    expect(markup).toContain('Lecture…');
-    expect(markup).toContain('Aucun chiffre avant la réponse du serveur.');
-    expect(markup).toContain('href="/app/profil"');
-    expect(markup).toContain('aria-label="Navigation rapide"');
-    expect(markup).toContain('data-scene-state="loading"');
-    expect(markup).toContain('data-scene-engine="pending"');
-    expect(markup).toContain('class="orbital-scene__canvas"');
-    expect(markup).toContain('orbital-scene__fallback');
-    expect(markup).toContain('INITIALISATION 3D');
-    expect(markup).not.toContain('3,45 €');
-    expect(markup).not.toContain('Membre de démonstration');
     expect(markup).not.toContain('Paiement envoyé');
   });
 
-  it('affiche le cycle et les rangs renvoyés par le serveur sans présenter le barème comme un paiement', () => {
-    useLeaderboard.mockReturnValue({
-      data: {
-        current: {
-          id: 'cycle-12', cycleNumber: 12, goalAds: 1_500_000, validatedAds: 30_000,
-          phase: 'active', startedAt: '2026-01-01T00:00:00.000Z', targetReachedAt: null,
-          reviewEndsAt: null, finalizedAt: null,
-        },
-        rows: [
-          { position: 1, pseudonym: 'Aurore', validatedAds: 88, rewardCents: 105_000 },
-          { position: 2, pseudonym: 'Rivage', validatedAds: 73, rewardCents: 52_500 },
-        ],
-        history: [],
-      },
-      loading: false,
-      error: '',
-    });
+  it('monte une scène Three.js WebGL interactive, avec un fallback accessible', () => {
     const markup = renderPage();
 
-    expect(markup).toContain('Cycle #0012');
-    expect(markup).toContain('30 000');
-    expect(markup).toContain('Aurore');
-    expect(markup).toContain('Rivage');
-    expect(markup).toContain('données publiques du serveur');
-    expect(markup).toContain('Aucune attribution');
-    expect(markup).toContain('aucune attribution individuelle n’est communiquée ici.');
-    expect(markup).not.toContain('1050,00');
-    expect(markup).not.toContain('Paiement activé');
+    expect(markup).toContain('aria-label="Symbole Play tridimensionnel entouré de trois orbites animées"');
+    expect(markup).toContain('data-scene-state="loading"');
+    expect(markup).toContain('data-scene-engine="pending"');
+    expect(markup).toContain('class="orbital-scene__canvas"');
+    expect(markup).toContain('orbital-scene__fallback-orbits');
+    expect(markup).toContain('INITIALISATION 3D');
   });
 
-  it('masque les noms et chiffres issus d’un classement synthétique', () => {
-    useLeaderboard.mockReturnValue({
-      data: {
-        current: {
-          id: 'preview-cycle', cycleNumber: 99, goalAds: 1_500_000, validatedAds: 125,
-          phase: 'active', startedAt: '2026-01-01T00:00:00.000Z', targetReachedAt: null,
-          reviewEndsAt: null, finalizedAt: null,
-        },
-        rows: [{ position: 1, pseudonym: 'SYNTHÉTIQUE · Camille', validatedAds: 1_234, rewardCents: 105_000 }],
-        history: [],
-        syntheticPreview: true,
-      },
-      loading: false,
-      error: '',
-    });
+  it('garde les récompenses clairement conditionnelles et ne rend aucune statistique synthétique', () => {
     const markup = renderPage();
 
-    expect(markup).toContain('Les rangs synthétiques sont masqués ici');
-    expect(markup).not.toContain('SYNTHÉTIQUE · Camille');
-    expect(markup).not.toContain('Cycle #0099');
+    expect(markup).toContain('indicatif, non financé, non dû et non retirable');
+    expect(markup).not.toContain('SYNTHÉTIQUE ·');
+    expect(markup).not.toContain('Solde réel');
+    expect(markup).not.toContain('RANG PERSONNEL RÉEL');
+    expect(markup).not.toContain('3,45 €');
+    expect(markup).not.toContain('Membre de démonstration');
+  });
+
+  it('propose quatre destinations mobiles, le menu Plus et des étapes de validation lisibles', () => {
+    const markup = renderPage();
+    const quickNavigation = markup.match(/<nav\b(?=[^>]*aria-label="Navigation rapide")[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
+    const primaryDestinations = quickNavigation.split('class="audit-home-more__panel"')[0] ?? '';
+
+    expect(primaryDestinations.match(/<a\b/g)).toHaveLength(3);
+    expect(quickNavigation).toContain('Accueil');
+    expect(quickNavigation).toContain('Vidéos');
+    expect(quickNavigation).toContain('Classement');
+    expect(quickNavigation).toContain('Plus');
+    expect(quickNavigation).toContain('class="audit-home-more"');
+    expect(markup).toContain('Trois étapes, trois états distincts.');
+    expect(markup).toContain('Validation serveur');
+    expect(markup).not.toContain('Explorer TAKECASH étape par étape');
   });
 });

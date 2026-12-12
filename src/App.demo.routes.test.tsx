@@ -49,18 +49,21 @@ describe('routes de l’aperçu public Cloudflare', () => {
     expect(markup).not.toContain('MFA obligatoire pour l’administration');
   });
 
-  it('met les publicités au premier plan sans exposer de connexion ou de compte dans l’accueil public synthétique', () => {
+  it('garde l’accueil public synthétique honnête, sans offrir de lecture ni exposer de connexion', () => {
     vi.stubEnv('VITE_SYNTHETIC_PREVIEW', 'true');
     const markup = renderDemoRoute('/');
 
-    expect(markup).toContain('REGARDER LES PUBLICITÉS');
+    expect(markup).toContain('APERÇU PUBLIC · DONNÉES 100 % SYNTHÉTIQUES');
+    expect(markup).toContain('Une pub réelle.');
     expect(markup).toContain('Disponibilité non communiquée');
     expect(markup).toContain('Aucun fournisseur public connecté.');
+    expect(markup).toContain('Lecture indisponible');
+    expect(markup).not.toContain('REGARDER LES PUBLICITÉS');
     expect(markup).not.toContain('0 publicités disponibles');
-    expect(markup).toContain('Explorer TAKECASH étape par étape');
     expect(markup).not.toContain('href="/compte?mode=login"');
     expect(markup).not.toContain('href="/admin"');
     expect(markup).not.toContain('SYNTHÉTIQUE · Camille');
+    expect(markup).not.toContain('Explorer TAKECASH étape par étape');
   });
 
   it('explique les données fictives et l’absence de collecte de compte dans la page de confidentialité', () => {

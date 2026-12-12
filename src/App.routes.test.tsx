@@ -28,23 +28,22 @@ const appRoutes = [
 ];
 
 describe('routes de la plateforme', () => {
-  it('met le visionnage publicitaire et ses conditions réelles au premier plan sur l’accueil', () => {
+  it('explique le lien entre publicités et validations avant le catalogue honnête', () => {
     const markup = renderRoute('/');
 
-    expect(markup).toContain('REGARDE');
-    expect(markup).toContain('GAGNE');
-    expect(markup).toContain('RECOMMENCE');
-    expect(markup).toContain('REGARDER LES PUBLICITÉS');
+    expect(markup).toContain('Une pub réelle.');
+    expect(markup).toContain('Un visionnage.');
+    expect(markup).toContain('Une validation.');
+    expect(markup).toContain('confirmation du fournisseur, puis le contrôle du serveur');
+    expect(markup).toContain('href="#catalogue"');
     expect(markup).toContain('href="/app/gagner"');
     expect(markup).toContain('Disponibilité non communiquée');
     expect(markup).toContain('Aucun fournisseur public connecté.');
     expect(markup).not.toContain('0 publicités disponibles');
-    expect(markup).toContain('Lecture…');
+    expect(markup).not.toContain('REGARDER LES PUBLICITÉS');
     expect(markup).toContain('aria-label="Navigation rapide"');
-    expect(markup).toContain('Explorer TAKECASH étape par étape');
-    expect(markup).toContain('Découvrir les vidéos');
-    expect(markup).toContain('Passer la découverte');
-    expect(markup).toContain('aria-label="Étapes de découverte"');
+    expect(markup).toContain('Trois étapes, trois états distincts.');
+    expect(markup).not.toContain('Explorer TAKECASH étape par étape');
   });
 
   it('expose un assistant local contextuel sans prétendre être une IA externe', () => {
@@ -72,20 +71,20 @@ describe('routes de la plateforme', () => {
     expect(markup).toContain('ne peut créditer un visionnage');
   });
 
-  it('garde cinq destinations prioritaires dans la barre mobile et conserve le reste dans le menu', () => {
+  it('garde quatre destinations mobiles Accueil, Vidéos, Classement et Plus', () => {
     const markup = renderRoute('/app/gagner');
     const quickNavigation = markup.match(/<nav\b(?=[^>]*aria-label="Navigation rapide")[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
     const primaryNavigation = markup.match(/<nav\b(?=[^>]*aria-label="Navigation principale")[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
 
-    expect(quickNavigation.match(/<a\b/g)).toHaveLength(5);
+    expect(quickNavigation.match(/<a\b/g)).toHaveLength(3);
     expect(quickNavigation).toContain('href="/app"');
     expect(quickNavigation).toContain('href="/app/gagner"');
     expect(quickNavigation).toContain('href="/app/classement"');
-    expect(quickNavigation).toContain('href="/app/recompenses"');
-    expect(quickNavigation).toContain('href="/app/profil"');
-    expect(quickNavigation).not.toContain('href="/app/historique"');
+    expect(quickNavigation).toContain('aria-label="Ouvrir Plus"');
+    expect(quickNavigation).toContain('<span>Plus</span>');
+    expect(quickNavigation).not.toContain('href="/app/recompenses"');
+    expect(quickNavigation).not.toContain('href="/app/profil"');
     expect(quickNavigation).toContain('mobile-bottom-nav__item--featured');
-    expect(quickNavigation).not.toContain('Ouvrir toutes les rubriques');
     expect(primaryNavigation).toContain('href="/app/recompenses"');
     expect(primaryNavigation).toContain('href="/app/historique"');
     expect(markup).toContain('class="assistant-shortcut"');

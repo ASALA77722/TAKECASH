@@ -53,8 +53,10 @@ export function LandingOrbitalScene({ id, className = '' }: LandingSceneProps) {
       || document.documentElement.dataset.motion === 'reduced';
     let pointerX = 0;
     let pointerY = 0;
+    let interactionPulse = 0;
     let lastFrameAt = 0;
     let elapsed = 0;
+    let targetFrameInterval = 1 / 45;
     let maxPixelRatio = 1.25;
     let currentPixelRatio = 0;
     let qualitySamples = 0;
@@ -68,6 +70,7 @@ export function LandingOrbitalScene({ id, className = '' }: LandingSceneProps) {
     let orbitThree: Group | null = null;
     let starfield: Points | null = null;
     let starMaterial: PointsMaterial | null = null;
+    const floatingSpheres: Array<{ mesh: Mesh; baseX: number; baseY: number; amplitude: number; phase: number; rate: number }> = [];
     const geometries: BufferGeometryType[] = [];
     const materials: Material[] = [];
 
@@ -86,6 +89,7 @@ export function LandingOrbitalScene({ id, className = '' }: LandingSceneProps) {
     const configureRendererSize = (width: number, height: number) => {
       if (!renderer) return;
       const isSmallScreen = window.matchMedia('(max-width: 700px)').matches;
+      targetFrameInterval = 1 / (isSmallScreen ? 30 : 45);
       maxPixelRatio = Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.1 : 1.25);
       currentPixelRatio = currentPixelRatio > 0 ? Math.min(currentPixelRatio, maxPixelRatio) : maxPixelRatio;
       renderer.setPixelRatio(currentPixelRatio);
@@ -103,6 +107,14 @@ export function LandingOrbitalScene({ id, className = '' }: LandingSceneProps) {
       rig.rotation.z = Math.sin(elapsed * .13) * .018;
       core.rotation.y = Math.sin(elapsed * .31) * .11;
       core.rotation.x = Math.cos(elapsed * .23) * .025;
+      interactionPulse = Math.max(0, interactionPulse - delta * 1.55);
+      core.scale.setScalar(1 + interactionPulse * .045);
+      floatingSpheres.forEach(({ mesh, baseX, baseY, amplitude, phase, rate }, index) => {
+        mesh.position.x = baseX + Math.sin(elapsed * rate + phase) * amplitude * .45;
+        mesh.position.y = baseY + Math.sin(elapsed * rate + phase) * amplitude;
+        mesh.rotation.x += delta * (.16 + index * .025);
+        mesh.rotation.y += delta * (.2 + index * .03);
+      });
       orbitOne.rotation.z += delta * .105;
       orbitTwo.rotation.z -= delta * .075;
       orbitThree.rotation.z += delta * .045;
@@ -143,6 +155,10 @@ export function LandingOrbitalScene({ id, className = '' }: LandingSceneProps) {
         frameId = 0;
         if (cancelled || !renderer || !scene || !camera || !inViewport || !pageVisible) return;
         const frameInterval = Math.max(0, (now - lastFrameAt) / 1000);
+        if (frameInterval < targetFrameInterval) {
+          frameId = window.requestAnimationFrame(animate);
+          return;
+        }
         lastFrameAt = now;
         draw(Math.min(frameInterval, .05), frameInterval);
         frameId = window.requestAnimationFrame(animate);
@@ -163,16 +179,32 @@ export function LandingOrbitalScene({ id, className = '' }: LandingSceneProps) {
       if (reducedMotion) draw(0);
     };
 
-    const onPointerMove = (event: PointerEvent) => {
-      if (reducedMotion || event.pointerType !== 'mouse') return;
+    const setPointerPosition = (clientX: number, clientY: number) => {
       const bounds = host.getBoundingClientRect();
-      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) {
+      if (clientX < bounds.left || clientX > bounds.right || clientY < bounds.top || clientY > bounds.bottom) {
         pointerX = 0;
         pointerY = 0;
         return;
       }
-      pointerX = Math.max(-1, Math.min(1, ((event.clientX - bounds.left) / bounds.width) * 2 - 1));
-      pointerY = Math.max(-1, Math.min(1, ((event.clientY - bounds.top) / bounds.height) * 2 - 1));
+      pointerX = Math.max(-1, Math.min(1, ((clientX - bounds.left) / bounds.width) * 2 - 1));
+      pointerY = Math.max(-1, Math.min(1, ((clientY - bounds.top) / bounds.height) * 2 - 1));
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (reducedMotion) return;
+      setPointerPosition(event.clientX, event.clientY);
+    };
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (reducedMotion || event.pointerType !== 'touch') return;
+      setPointerPosition(event.clientX, event.clientY);
+      interactionPulse = 1;
+    };
+
+    const onPointerUp = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') return;
+      pointerX *= .35;
+      pointerY *= .35;
     };
 
     const onVisibilityChange = () => {
@@ -186,6 +218,7 @@ export function LandingOrbitalScene({ id, className = '' }: LandingSceneProps) {
         || document.documentElement.dataset.motion === 'reduced';
       pointerX = 0;
       pointerY = 0;
+      interactionPulse = 0;
       stopAnimation();
       scheduleFrame();
     };
@@ -197,6 +230,9 @@ export function LandingOrbitalScene({ id, className = '' }: LandingSceneProps) {
     };
 
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true });
+    window.addEventListener('pointercancel', onPointerUp, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
     document.addEventListener('visibilitychange', onVisibilityChange);
     canvas.addEventListener('webglcontextlost', onContextLost);
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -283,6 +319,28 @@ export function LandingOrbitalScene({ id, className = '' }: LandingSceneProps) {
       }));
       starfield = new Points(starGeometry, starMaterial);
       scene.add(starfield);
+
+      const glassSphereGeometry = addGeometry(new SphereGeometry(.2, 18, 14));
+      const glassSphereMaterial = addMaterial(new MeshStandardMaterial({
+        color: 0x74dcff,
+        emissive: 0x0c426c,
+        emissiveIntensity: .34,
+        metalness: .12,
+        roughness: .2,
+        transparent: true,
+        opacity: .32,
+        depthWrite: false,
+      }));
+      [
+        { x: -2.62, y: 1.24, z: .15, radius: 1.08, amplitude: .2, phase: .2, rate: .58 },
+        { x: 2.58, y: -1.13, z: -.52, radius: .82, amplitude: .25, phase: 2.1, rate: .43 },
+        { x: 2.92, y: .92, z: -.18, radius: .62, amplitude: .18, phase: 4.2, rate: .67 },
+      ].forEach(({ x, y, z, radius, amplitude, phase, rate }) => {
+        const sphere = addMesh(glassSphereGeometry, glassSphereMaterial, sceneRig);
+        sphere.position.set(x, y, z);
+        sphere.scale.setScalar(radius);
+        floatingSpheres.push({ mesh: sphere, baseX: x, baseY: y, amplitude, phase, rate });
+      });
 
       const coreAssembly = new Group();
       core = coreAssembly;
@@ -432,6 +490,9 @@ export function LandingOrbitalScene({ id, className = '' }: LandingSceneProps) {
       motionObserver?.disconnect();
       motionQuery.removeEventListener('change', onMotionPreferenceChange);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       canvas.removeEventListener('webglcontextlost', onContextLost);

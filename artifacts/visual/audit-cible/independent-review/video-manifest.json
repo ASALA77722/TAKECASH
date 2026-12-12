@@ -1,0 +1,24 @@
+{
+  "generatedAt": "2026-12-08",
+  "videos": [
+    {
+      "title": "Scène Three.js · mouvement naturel",
+      "file": "threejs-motion-10s.mp4",
+      "durationSeconds": 10,
+      "fps": 30,
+      "resolution": "1440x960",
+      "sceneEngine": "three-webgl",
+      "cursorOverlay": false
+    },
+    {
+      "title": "Scène Three.js · réaction au curseur",
+      "file": "threejs-cursor-reaction-10s.mp4",
+      "durationSeconds": 10,
+      "fps": 30,
+      "resolution": "1440x960",
+      "sceneEngine": "three-webgl",
+      "cursorOverlay": true
+    }
+  ],
+  "notes": "Les vidéos ont été inspectées image par image et découpées après l’apparition de la scène Three.js. Dans la démo curseur, le cercle cyan est un repère ajouté uniquement à la capture; les événements de pointeur pilotent la scène réelle."
+}
