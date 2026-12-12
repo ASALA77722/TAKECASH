@@ -1,40 +1,47 @@
 import { useEffect, useState, type ComponentType, type HTMLAttributes } from 'react';
-import { LandingSceneSurface } from './LandingSceneSurface';
+import { LandingSceneSurface, type LandingSceneComposition } from './LandingSceneSurface';
 
 export type OrbitalSceneVariant = 'dashboard' | 'landing' | 'video' | 'ranking' | 'rewards' | 'profile' | 'ambient';
 
 type OrbitalSceneProps = {
   variant?: OrbitalSceneVariant;
+  composition?: LandingSceneComposition;
   className?: string;
 } & Pick<HTMLAttributes<HTMLDivElement>, 'id'>;
 
-type LandingSceneProps = Pick<OrbitalSceneProps, 'className' | 'id'>;
-type LandingSceneComponent = ComponentType<LandingSceneProps>;
+type LandingSceneProps = Pick<OrbitalSceneProps, 'className' | 'id'> & { composition?: LandingSceneComposition };
+type LandingSceneComponent = ComponentType<Pick<LandingSceneProps, 'className' | 'id'>>;
 
 const PARTICLE_COUNT = 12;
 
-/** Load Three.js only for the public landing hero; the rest of the app keeps its light CSS scene. */
-function LandingSceneLoader({ className = '', id }: LandingSceneProps) {
-  const [Scene, setScene] = useState<LandingSceneComponent | null>(null);
-  const [failed, setFailed] = useState(false);
+/** Load the heavier WebGL scene only for the public hero; member pages keep the CSS-only visual. */
+function LandingSceneLoader({ className = '', id, composition = 'orbit' }: LandingSceneProps) {
+  const [loadedScene, setLoadedScene] = useState<{ composition: LandingSceneComposition; component: LandingSceneComponent } | null>(null);
+  const [failedComposition, setFailedComposition] = useState<LandingSceneComposition | null>(null);
+  const Scene = loadedScene?.composition === composition ? loadedScene.component : null;
+  const failed = failedComposition === composition;
 
   useEffect(() => {
     let active = true;
-    void import('./LandingOrbitalScene')
-      .then((module) => {
-        if (active) setScene(() => module.LandingOrbitalScene);
+    setFailedComposition(null);
+    const loadScene = composition === 'rewards'
+      ? import('./RewardOrbitalScene').then((module) => module.RewardOrbitalScene)
+      : import('./LandingOrbitalScene').then((module) => module.LandingOrbitalScene);
+    void loadScene
+      .then((component) => {
+        if (active) setLoadedScene({ composition, component });
       })
       .catch(() => {
-        if (active) setFailed(true);
+        if (active) setFailedComposition(composition);
       });
     return () => { active = false; };
-  }, []);
+  }, [composition]);
 
   if (Scene) return <Scene id={id} className={className} />;
-  return <LandingSceneSurface id={id} className={className} sceneState={failed ? 'fallback' : 'loading'} />;
+  return <LandingSceneSurface id={id} className={className} composition={composition} sceneState={failed ? 'fallback' : 'loading'} />;
 }
 
-/** Decorative, CSS-only orbital scene for member pages; no canvas, network, or runtime data. */
+/** Decorative CSS scene for member pages; no canvas, network, or runtime data. */
 function CssOrbitalScene({ variant, className = '', id }: Required<Pick<OrbitalSceneProps, 'variant'>> & Pick<OrbitalSceneProps, 'className' | 'id'>) {
   return (
     <div
@@ -62,7 +69,7 @@ function CssOrbitalScene({ variant, className = '', id }: Required<Pick<OrbitalS
   );
 }
 
-export function OrbitalScene({ variant = 'ambient', className = '', id }: OrbitalSceneProps) {
-  if (variant === 'landing') return <LandingSceneLoader id={id} className={className} />;
+export function OrbitalScene({ variant = 'ambient', composition = 'orbit', className = '', id }: OrbitalSceneProps) {
+  if (variant === 'landing') return <LandingSceneLoader id={id} className={className} composition={composition} />;
   return <CssOrbitalScene id={id} variant={variant} className={className} />;
 }

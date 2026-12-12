@@ -4,8 +4,8 @@
     {
       "name": "landing",
       "route": "/",
-      "viewportFile": "/home/user/TAKECASH/artifacts/visual/audit-cible/independent-review/landing-390-viewport.png",
-      "fullPageFile": "/home/user/TAKECASH/artifacts/visual/audit-cible/independent-review/landing-390-full.png",
+      "viewportFile": "landing-390-viewport.png",
+      "fullPageFile": "landing-390-full.png",
       "scene": {
         "engine": "three-webgl",
         "state": "ready",
@@ -40,8 +40,8 @@
     {
       "name": "dashboard",
       "route": "/app",
-      "viewportFile": "/home/user/TAKECASH/artifacts/visual/audit-cible/independent-review/dashboard-390-viewport.png",
-      "fullPageFile": "/home/user/TAKECASH/artifacts/visual/audit-cible/independent-review/dashboard-390-full.png",
+      "viewportFile": "dashboard-390-viewport.png",
+      "fullPageFile": "dashboard-390-full.png",
       "scene": {
         "engine": "three-webgl",
         "state": "ready",
@@ -76,8 +76,8 @@
     {
       "name": "scene",
       "route": "/",
-      "viewportFile": "/home/user/TAKECASH/artifacts/visual/audit-cible/independent-review/scene-1440-viewport.png",
-      "stageCropFile": "/home/user/TAKECASH/artifacts/visual/audit-cible/independent-review/scene-1440-stage.png",
+      "viewportFile": "scene-1440-viewport.png",
+      "stageCropFile": "scene-1440-stage.png",
       "viewport": {
         "width": 1440,
         "height": 960

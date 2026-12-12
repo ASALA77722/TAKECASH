@@ -54,7 +54,11 @@ describe('routes de l’aperçu public Cloudflare', () => {
     const markup = renderDemoRoute('/');
 
     expect(markup).toContain('APERÇU PUBLIC · DONNÉES 100 % SYNTHÉTIQUES');
-    expect(markup).toContain('Une pub réelle.');
+    expect(markup).toContain('Une pub,');
+    expect(markup).toContain('si disponible.');
+    expect(markup).toContain('Offre à confirmer');
+    expect(markup).not.toContain('Une pub réelle.');
+    expect(markup).not.toContain('Offre réelle');
     expect(markup).toContain('Disponibilité non communiquée');
     expect(markup).toContain('Aucun fournisseur public connecté.');
     expect(markup).toContain('Lecture indisponible');

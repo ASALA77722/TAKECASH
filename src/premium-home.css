@@ -1,0 +1,821 @@
+/* Public homepage art direction: warm graphite, restrained brass and actual Three.js forms. */
+.takecash-landing.premium-home {
+  --tc-bg: #090909;
+  --tc-bg-soft: #11100e;
+  --tc-surface: rgba(21, 20, 18, .86);
+  --tc-surface-strong: #1b1915;
+  --tc-glass: rgba(18, 17, 15, .84);
+  --tc-line: rgba(217, 184, 113, .16);
+  --tc-line-strong: rgba(239, 207, 132, .37);
+  --tc-text: #f6f2e9;
+  --tc-text-soft: #ded5c3;
+  --tc-muted: #b4a98f;
+  --tc-muted-2: #8c826f;
+  --tc-blue: #a77c2c;
+  --tc-cyan: #e9c775;
+  --tc-cyan-soft: #f1d895;
+  overflow-x: clip;
+  background:
+    radial-gradient(ellipse at 75% -8%, rgba(160, 117, 43, .18), transparent 42rem),
+    radial-gradient(ellipse at 4% 38%, rgba(101, 71, 27, .1), transparent 30rem),
+    linear-gradient(180deg, #090908 0%, #0c0b09 48%, #090909 100%);
+}
+:root[data-theme='light'] .takecash-landing.premium-home {
+  --tc-bg: #f4f0e7;
+  --tc-bg-soft: #eee8dc;
+  --tc-surface: rgba(255, 253, 248, .91);
+  --tc-surface-strong: #fffdf7;
+  --tc-glass: rgba(255, 252, 244, .88);
+  --tc-line: rgba(113, 82, 31, .18);
+  --tc-line-strong: rgba(151, 109, 39, .36);
+  --tc-text: #201b12;
+  --tc-text-soft: #453a29;
+  --tc-muted: #665b49;
+  --tc-muted-2: #81745f;
+  background:
+    radial-gradient(ellipse at 77% -10%, rgba(195, 154, 70, .18), transparent 42rem),
+    linear-gradient(180deg, #f5f1e7 0%, #f1ecdf 48%, #f7f3e9 100%);
+}
+.takecash-landing.premium-home .tc-home-atmosphere {
+  height: 900px;
+  opacity: .52;
+  background:
+    radial-gradient(ellipse at 76% 28%, rgba(218, 170, 77, .15), transparent 31rem),
+    radial-gradient(ellipse at 17% 49%, rgba(146, 97, 33, .09), transparent 24rem),
+    linear-gradient(rgba(240, 208, 137, .024) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(240, 208, 137, .024) 1px, transparent 1px);
+  background-size: auto, auto, 56px 56px, 56px 56px;
+  mask-image: linear-gradient(#000 0%, rgba(0, 0, 0, .42) 68%, transparent 100%);
+}
+:root[data-theme='light'] .takecash-landing.premium-home .tc-home-atmosphere { opacity: .3; }
+
+.takecash-landing.premium-home .premium-home-header {
+  width: min(1320px, calc(100% - 64px));
+  border-color: rgba(222, 190, 122, .14);
+  background: color-mix(in srgb, var(--tc-bg) 86%, transparent);
+}
+.takecash-landing.premium-home .tc-home-header .brand-mark,
+.takecash-landing.premium-home .tc-home-footer .brand-mark {
+  color: #241909;
+  border-color: rgba(255, 234, 173, .62);
+  background: linear-gradient(145deg, #ffe7a4, #d9a943 64%, #a9751d);
+  box-shadow: 0 7px 23px rgba(199, 148, 54, .2), inset 0 1px rgba(255, 255, 255, .68);
+}
+.takecash-landing.premium-home .tc-home-brand__descriptor { color: #c0a975; }
+.takecash-landing.premium-home .tc-home-header__links a { color: var(--tc-muted); }
+.takecash-landing.premium-home .tc-home-header__links a::after { background: linear-gradient(90deg, #bd8c36, #f1d590); }
+.takecash-landing.premium-home .tc-home-header__links a:hover,
+.takecash-landing.premium-home .tc-home-footer > div > a:hover { color: #f2d797; }
+:root[data-theme='light'] .takecash-landing.premium-home .tc-home-header__links a:hover,
+:root[data-theme='light'] .takecash-landing.premium-home .tc-home-footer > div > a:hover { color: #835c1b; }
+.takecash-landing.premium-home .tc-home-header .assistant-shortcut,
+.takecash-landing.premium-home .tc-home-header .theme-toggle,
+.takecash-landing.premium-home .tc-home-profile {
+  color: var(--tc-text-soft);
+  border-color: var(--tc-line);
+  background: var(--tc-glass);
+}
+.takecash-landing.premium-home .tc-home-header .assistant-shortcut svg,
+.takecash-landing.premium-home .tc-home-header .theme-toggle svg { color: #e2bf6d; }
+.takecash-landing.premium-home .tc-home-login {
+  color: #211707;
+  border-color: rgba(255, 234, 178, .68);
+  background: linear-gradient(112deg, #f3d992, #d4a648 58%, #bd872a);
+  box-shadow: 0 9px 24px rgba(174, 124, 41, .2), inset 0 1px rgba(255, 255, 255, .7);
+}
+.takecash-landing.premium-home .tc-home-login:hover { box-shadow: 0 13px 29px rgba(174, 124, 41, .31); }
+.takecash-landing.premium-home .tc-home-main { width: min(1220px, calc(100% - 64px)); }
+
+/* Hero */
+.takecash-landing.premium-home .premium-hero {
+  grid-template-columns: minmax(0, .94fr) minmax(410px, 1.06fr);
+  grid-template-areas: 'copy visual' 'actions visual' 'availability visual' 'fineprint visual' 'trust visual';
+  grid-template-rows: auto auto auto auto auto;
+  align-items: center;
+  gap: 12px clamp(28px, 5.1vw, 68px);
+  min-height: clamp(650px, calc(100svh - 72px), 840px);
+  padding-block: clamp(45px, 6vw, 78px) clamp(48px, 7vw, 84px);
+}
+.takecash-landing.premium-home .premium-hero__copy { grid-area: copy; align-self: end; }
+.takecash-landing.premium-home .premium-hero__actions { grid-area: actions; align-self: start; margin-top: 0; }
+.takecash-landing.premium-home .premium-hero__availability { grid-area: availability; align-self: start; margin-top: 0; }
+.takecash-landing.premium-home .premium-hero__fineprint { grid-area: fineprint; align-self: start; margin-top: 0; }
+.takecash-landing.premium-home .premium-kicker {
+  color: #e8c77f;
+  font-size: 10px;
+  letter-spacing: .145em;
+}
+.takecash-landing.premium-home .premium-kicker > i {
+  background: #efcd78;
+  box-shadow: 0 0 0 5px rgba(225, 178, 80, .11), 0 0 18px rgba(239, 205, 120, .65);
+}
+.takecash-landing.premium-home .premium-hero h1 {
+  max-width: none;
+  margin: 24px 0 0;
+  font-size: clamp(49px, 6.3vw, 88px);
+  font-weight: 810;
+  line-height: .91;
+  letter-spacing: -.077em;
+  text-wrap: balance;
+}
+.takecash-landing.premium-home .premium-hero h1 > span,
+.takecash-landing.premium-home .premium-hero h1 > em {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  color: transparent;
+  background: linear-gradient(103deg, #f7e8bc 0%, #f0d99c 39%, #bd8733 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-style: normal;
+  white-space: nowrap;
+}
+.takecash-landing.premium-home .premium-hero h1 > span:first-child {
+  color: #f5f0e4;
+  background: none;
+  background-clip: border-box;
+  -webkit-text-fill-color: currentColor;
+}
+.takecash-landing.premium-home .premium-hero h1 > span:nth-child(2) { background-image: linear-gradient(100deg, #f8e7b6 3%, #ddb55c 70%, #bd8733); }
+.takecash-landing.premium-home .premium-hero h1 > em { background-image: linear-gradient(100deg, #fff0c7 0%, #eccd7e 49%, #cf9b42 100%); }
+.takecash-landing.premium-home .premium-hero__copy > p {
+  max-width: 50ch;
+  margin: 21px 0 0;
+  color: #c9c0ad;
+  font-size: 15px;
+  line-height: 1.7;
+}
+:root[data-theme='light'] .takecash-landing.premium-home .premium-hero h1 > span:first-child { color: #211a10; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-hero__copy > p { color: #504635; }
+.takecash-landing.premium-home .premium-hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 0; }
+.takecash-landing.premium-home .premium-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 0 17px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 820;
+  text-decoration: none;
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease, background .2s ease;
+}
+.takecash-landing.premium-home .premium-button--primary {
+  color: #211707;
+  border-color: rgba(255, 237, 188, .72);
+  background: linear-gradient(112deg, #f7e5ac 0%, #e0b958 56%, #c28a2e 100%);
+  box-shadow: 0 12px 32px rgba(177, 127, 42, .2), inset 0 1px rgba(255, 255, 255, .7);
+}
+.takecash-landing.premium-home .premium-button--primary svg { color: #533a14; }
+.takecash-landing.premium-home .premium-button--primary:hover { transform: translateY(-2px); box-shadow: 0 16px 36px rgba(177, 127, 42, .31), inset 0 1px rgba(255, 255, 255, .8); }
+.takecash-landing.premium-home .premium-button--secondary {
+  color: #e6dbc4;
+  border-color: rgba(222, 190, 122, .2);
+  background: rgba(27, 24, 19, .58);
+}
+.takecash-landing.premium-home .premium-button--secondary svg { color: #e3bf70; }
+.takecash-landing.premium-home .premium-button--secondary:hover { color: #fff2d0; border-color: rgba(232, 196, 112, .4); background: rgba(48, 39, 24, .72); transform: translateY(-1px); }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-button--secondary { color: #382c19; background: rgba(255, 251, 240, .78); }
+.takecash-landing.premium-home .premium-hero__availability {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 11px;
+  width: min(100%, 458px);
+  min-height: 66px;
+  margin-top: 0;
+  padding: 11px 14px;
+  color: var(--tc-text-soft);
+  border: 1px solid rgba(218, 182, 105, .23);
+  border-radius: 16px;
+  background: linear-gradient(115deg, rgba(38, 31, 19, .8), rgba(20, 18, 15, .88));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .04);
+}
+.takecash-landing.premium-home .premium-hero__availability-dot { width: 8px; height: 8px; border-radius: 50%; background: #e0b65a; box-shadow: 0 0 13px rgba(224, 182, 90, .52); }
+.takecash-landing.premium-home .premium-hero__availability > span:nth-child(2) { display: grid; gap: 3px; min-width: 0; }
+.takecash-landing.premium-home .premium-hero__availability strong { color: #f3e7c8; font-size: 12px; line-height: 1.35; }
+.takecash-landing.premium-home .premium-hero__availability small { color: #b9ad96; font-size: 11px !important; line-height: 1.4; }
+.takecash-landing.premium-home .premium-hero__availability > svg { color: #e5c77d; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-hero__availability { background: linear-gradient(115deg, rgba(255, 248, 229, .95), rgba(255, 253, 247, .93)); }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-hero__availability strong { color: #3d2e15; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-hero__availability small { color: #62543b; }
+.takecash-landing.premium-home .premium-hero__fineprint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 54ch;
+  margin-top: 0;
+  color: #a99e89;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.takecash-landing.premium-home .premium-hero__fineprint svg { flex: 0 0 auto; margin-top: 1px; color: #d5b56c; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-hero__fineprint { color: #665a45; }
+.takecash-landing.premium-home .premium-hero__trust {
+  grid-area: trust;
+  align-self: start;
+  max-width: 520px;
+  margin-top: 2px;
+  color: #b2a78f;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.takecash-landing.premium-home .premium-hero__trust svg { color: #ddbd70; }
+.takecash-landing.premium-home .premium-hero__trust strong { color: #e8cd8e; font-weight: 800; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-hero__trust { color: #65583f; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-hero__trust strong { color: #735217; }
+
+/* Reward composition: physically modeled metallic props, softbox reflections, slow motion and a volumetric CSS fallback. */
+.takecash-landing.premium-home .premium-hero__visual {
+  grid-area: visual;
+  display: grid;
+  min-width: 0;
+  min-height: clamp(465px, 48vw, 620px);
+  place-items: center;
+  border-color: rgba(223, 188, 111, .29);
+  border-radius: 32px;
+  background:
+    radial-gradient(ellipse at 52% 45%, rgba(174, 123, 40, .2), transparent 48%),
+    radial-gradient(ellipse at 73% 81%, rgba(119, 76, 25, .13), transparent 38%),
+    linear-gradient(145deg, #18140d 0%, #0e0d0a 55%, #141108 100%);
+  box-shadow: 0 31px 90px rgba(0, 0, 0, .4), inset 0 1px rgba(255, 240, 190, .085), inset 0 -1px rgba(225, 184, 92, .08);
+}
+.takecash-landing.premium-home .premium-hero__visual::before {
+  inset: 17px;
+  border-color: rgba(232, 204, 142, .09);
+  border-radius: 24px;
+}
+.takecash-landing.premium-home .premium-hero__visual::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at center, transparent 46%, rgba(4, 4, 3, .24) 100%);
+  content: '';
+  pointer-events: none;
+}
+.takecash-landing.premium-home .premium-hero__scene { z-index: 0 !important; }
+.takecash-landing.premium-home .premium-hero__visual-label {
+  position: absolute;
+  z-index: 4;
+  top: 23px;
+  right: 27px;
+  left: 27px;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: #c3a76d;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: .14em;
+}
+.takecash-landing.premium-home .premium-hero__visual .audit-hero__visual-orbit-note {
+  z-index: 4;
+  min-height: 35px;
+  padding-inline: 11px;
+  color: #eadbb9;
+  border-color: rgba(224, 190, 119, .24);
+  background: rgba(21, 18, 12, .8);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .26);
+  font-size: 10px;
+}
+.takecash-landing.premium-home .premium-hero__visual .audit-hero__visual-orbit-note svg { color: #e9c873; }
+.takecash-landing.premium-home .premium-hero__visual .audit-hero__visual-orbit-note--top { top: 21%; right: 5%; }
+.takecash-landing.premium-home .premium-hero__visual .audit-hero__visual-orbit-note--bottom { bottom: 17%; left: 5%; }
+.takecash-landing.premium-home .premium-hero__scene .orbital-scene__canvas { z-index: 0; }
+.takecash-landing.premium-home .premium-hero__scene .orbital-scene__engine-label {
+  z-index: 5;
+  right: 21px;
+  bottom: 18px;
+  color: #c8b27f;
+  border-color: rgba(223, 188, 111, .18);
+  background: rgba(15, 13, 9, .82);
+  font-size: 7px;
+}
+.takecash-landing.premium-home .premium-scene__fallback {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity .45s ease, transform .55s cubic-bezier(.2, .7, .25, 1);
+  pointer-events: none;
+}
+.takecash-landing.premium-home .premium-scene__fallback-orbits {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: rgba(231, 192, 106, .31);
+  stroke-width: 1.2;
+  filter: drop-shadow(0 0 5px rgba(211, 157, 54, .3));
+}
+.takecash-landing.premium-home .premium-scene__fallback-orbits circle { fill: #ecd68d; stroke: #fff0c6; stroke-width: 1; }
+.takecash-landing.premium-home .premium-scene__fallback-halo {
+  position: absolute;
+  top: 51%;
+  left: 50%;
+  width: min(72%, 425px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(222, 188, 109, .11);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(207, 152, 53, .13), rgba(122, 82, 26, .045) 44%, transparent 72%);
+  box-shadow: 0 0 65px rgba(174, 121, 37, .13), inset 0 0 70px rgba(216, 166, 67, .08);
+  transform: translate(-50%, -50%);
+}
+.takecash-landing.premium-home .premium-scene__fallback-gift {
+  position: absolute;
+  z-index: 2;
+  top: 53%;
+  left: 50%;
+  width: clamp(138px, 27vw, 210px);
+  height: clamp(103px, 19vw, 158px);
+  border: 1px solid rgba(255, 222, 136, .67);
+  border-radius: 8px;
+  background: linear-gradient(105deg, #744914 0%, #c08a25 22%, #f1d47b 49%, #c28b2d 72%, #754b19 100%);
+  box-shadow: 0 32px 55px rgba(0, 0, 0, .53), 0 12px 33px rgba(177, 122, 32, .27), inset 0 2px rgba(255, 251, 216, .86), inset 0 -9px 16px rgba(74, 42, 8, .28);
+  transform: translate(-50%, -39%) rotate(-10deg) perspective(600px) rotateY(-13deg);
+}
+.takecash-landing.premium-home .premium-scene__fallback-gift::before {
+  position: absolute;
+  top: -17px;
+  right: -9px;
+  left: -9px;
+  height: 25px;
+  border: 1px solid rgba(255, 233, 166, .79);
+  border-radius: 7px;
+  background: linear-gradient(100deg, #9c691c, #f0d27a 47%, #b37e25);
+  box-shadow: 0 7px 11px rgba(0, 0, 0, .31), inset 0 2px rgba(255, 255, 255, .42);
+  content: '';
+}
+.takecash-landing.premium-home .premium-scene__fallback-gift::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 43%;
+  width: 19%;
+  border-right: 1px solid rgba(255, 247, 206, .62);
+  border-left: 1px solid rgba(119, 77, 20, .42);
+  background: linear-gradient(90deg, #bd8628, #fff0b7 48%, #d5a33e);
+  box-shadow: 0 0 12px rgba(255, 220, 137, .17);
+  content: '';
+}
+.takecash-landing.premium-home .premium-scene__fallback-gift > i {
+  position: absolute;
+  z-index: 2;
+  top: 42%;
+  right: 0;
+  left: 0;
+  height: 13px;
+  border-block: 1px solid rgba(255, 248, 211, .52);
+  background: linear-gradient(90deg, #bb862a, #ffedb4 47%, #d2a03b);
+}
+.takecash-landing.premium-home .premium-scene__fallback-gift > b {
+  position: absolute;
+  z-index: 3;
+  top: -35px;
+  left: 50%;
+  width: 62px;
+  height: 29px;
+  border: 8px solid #e4be65;
+  border-radius: 58% 58% 24% 58%;
+  background: linear-gradient(140deg, #fff0be, #b77e24);
+  box-shadow: 0 2px 9px rgba(0, 0, 0, .4), inset 0 1px rgba(255, 255, 255, .7);
+  transform: translateX(-50%) rotate(-22deg);
+}
+.takecash-landing.premium-home .premium-scene__fallback-gift > b::after {
+  position: absolute;
+  top: -2px;
+  left: 34px;
+  width: 48px;
+  height: 24px;
+  border: 7px solid #d5a84f;
+  border-radius: 58% 58% 58% 24%;
+  background: linear-gradient(140deg, #ffe8a6, #9c6b22);
+  content: '';
+  transform: rotate(45deg);
+}
+.takecash-landing.premium-home .premium-scene__fallback-gift > em {
+  position: absolute;
+  z-index: 4;
+  top: -26px;
+  left: 47%;
+  width: 20px;
+  height: 18px;
+  border: 1px solid rgba(255, 239, 188, .78);
+  border-radius: 6px;
+  background: linear-gradient(135deg, #fbe6a1, #bc8529);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .34);
+  transform: rotate(-8deg);
+}
+.takecash-landing.premium-home .premium-scene__fallback-coin {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 5px solid #bd8727;
+  border-radius: 50%;
+  background: radial-gradient(circle at 31% 25%, #fff0b9 0%, #eac566 25%, #b77b20 63%, #694310 100%);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, .47), 0 0 20px rgba(224, 178, 77, .18), inset 0 0 0 2px rgba(255, 238, 176, .64), inset 0 -7px 10px rgba(91, 55, 8, .34);
+}
+.takecash-landing.premium-home .premium-scene__fallback-coin > i {
+  width: 54%;
+  aspect-ratio: 1;
+  border: 2px solid rgba(138, 91, 20, .83);
+  border-radius: 50%;
+  box-shadow: inset 0 1px rgba(255, 249, 206, .71), 0 1px rgba(255, 244, 191, .58);
+}
+.takecash-landing.premium-home .premium-scene__fallback-coin--one { top: 27%; left: 18%; width: clamp(57px, 10vw, 82px); transform: rotate(-20deg); }
+.takecash-landing.premium-home .premium-scene__fallback-coin--two { top: 30%; right: 16%; width: clamp(48px, 8.5vw, 68px); transform: rotate(17deg); }
+.takecash-landing.premium-home .premium-scene__fallback-coin--three { bottom: 17%; left: 21%; width: clamp(43px, 7.4vw, 61px); transform: rotate(29deg); }
+.takecash-landing.premium-home .premium-scene__fallback-particle {
+  position: absolute;
+  z-index: 2;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffdfa0;
+  box-shadow: 0 0 10px 3px rgba(232, 188, 99, .54);
+  animation: premium-scene-drift 5.8s ease-in-out infinite;
+}
+.takecash-landing.premium-home .premium-scene__fallback-particle--one { top: 29%; left: 36%; }
+.takecash-landing.premium-home .premium-scene__fallback-particle--two { top: 65%; right: 24%; width: 4px; height: 4px; animation-delay: -2.1s; }
+.takecash-landing.premium-home .premium-scene__fallback-particle--three { top: 40%; right: 37%; width: 3px; height: 3px; animation-delay: -3.7s; }
+@keyframes premium-scene-drift {
+  0%, 100% { opacity: .48; transform: translate3d(0, 5px, 0) scale(.8); }
+  50% { opacity: 1; transform: translate3d(0, -7px, 0) scale(1.1); }
+}
+.takecash-landing.premium-home .premium-hero__scene[data-scene-state='ready'] .premium-scene__fallback { opacity: 0; transform: scale(.95); }
+
+/* Rewards and flow */
+.takecash-landing.premium-home .premium-rewards-section,
+.takecash-landing.premium-home .premium-flow,
+.takecash-landing.premium-home .premium-catalog,
+.takecash-landing.premium-home .premium-rank-section { scroll-margin-top: 100px; }
+.takecash-landing.premium-home .premium-rewards-section { padding-top: clamp(34px, 5vw, 61px); }
+.takecash-landing.premium-home .premium-section-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 19px;
+}
+.takecash-landing.premium-home .premium-section-heading > div { min-width: 0; }
+.takecash-landing.premium-home .premium-section-kicker,
+.takecash-landing.premium-home .premium-section-heading .audit-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #d2b36f;
+  font-size: 9px;
+  font-weight: 860;
+  letter-spacing: .14em;
+  line-height: 1.4;
+}
+.takecash-landing.premium-home .premium-section-heading h2,
+.takecash-landing.premium-home .audit-section-heading h2 {
+  margin: 8px 0 0;
+  color: #f3ecdd;
+  font-size: clamp(28px, 3.8vw, 43px);
+  font-weight: 790;
+  line-height: 1.06;
+  letter-spacing: -.055em;
+  text-wrap: balance;
+}
+.takecash-landing.premium-home .premium-section-heading p,
+.takecash-landing.premium-home .audit-section-heading p {
+  max-width: 64ch;
+  margin: 9px 0 0;
+  color: #b7ad99;
+  font-size: 13px;
+  line-height: 1.55;
+}
+:root[data-theme='light'] .takecash-landing.premium-home .premium-section-heading h2,
+:root[data-theme='light'] .takecash-landing.premium-home .audit-section-heading h2 { color: #251e12; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-section-heading p,
+:root[data-theme='light'] .takecash-landing.premium-home .audit-section-heading p { color: #625742; }
+.takecash-landing.premium-home .premium-text-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  flex: 0 0 auto;
+  padding: 0 12px;
+  color: #e7cb87;
+  border: 1px solid rgba(217, 183, 107, .21);
+  border-radius: 12px;
+  background: rgba(46, 37, 20, .35);
+  font-size: 11px;
+  font-weight: 790;
+  transition: border-color .2s ease, background .2s ease, transform .2s ease;
+}
+.takecash-landing.premium-home .premium-text-link:hover { border-color: rgba(236, 204, 132, .42); background: rgba(73, 56, 25, .45); transform: translateY(-1px); }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-text-link { color: #6d4d13; background: rgba(255, 248, 231, .75); }
+.takecash-landing.premium-home .premium-rewards-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
+.takecash-landing.premium-home .premium-reward-card {
+  position: relative;
+  min-width: 0;
+  min-height: 234px;
+  padding: 20px 18px 17px;
+  overflow: hidden;
+  border: 1px solid rgba(218, 181, 101, .16);
+  border-radius: 19px;
+  background: linear-gradient(145deg, rgba(27, 24, 18, .95), rgba(17, 16, 14, .95));
+  box-shadow: inset 0 1px rgba(255, 246, 220, .045), 0 13px 34px rgba(0, 0, 0, .15);
+  transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+.takecash-landing.premium-home .premium-reward-card::before {
+  position: absolute;
+  top: -51px;
+  right: -38px;
+  width: 126px;
+  height: 126px;
+  border: 1px solid rgba(225, 190, 111, .1);
+  border-radius: 50%;
+  box-shadow: 0 0 0 18px rgba(225, 190, 111, .018), 0 0 0 37px rgba(225, 190, 111, .013);
+  content: '';
+  pointer-events: none;
+}
+.takecash-landing.premium-home .premium-reward-card:hover { border-color: rgba(230, 194, 111, .3); transform: translateY(-3px); box-shadow: inset 0 1px rgba(255, 246, 220, .07), 0 19px 38px rgba(0, 0, 0, .22); }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-reward-card { border-color: rgba(135, 98, 36, .18); background: linear-gradient(145deg, rgba(255, 253, 247, .97), rgba(241, 235, 221, .97)); }
+.takecash-landing.premium-home .premium-reward-card__index { position: absolute; top: 18px; right: 18px; color: rgba(220, 186, 113, .6); font-size: 10px; font-weight: 850; letter-spacing: .12em; }
+.takecash-landing.premium-home .premium-reward-card__icon { display: grid; width: 43px; height: 43px; place-items: center; color: #edcf86; border: 1px solid rgba(220, 185, 107, .25); border-radius: 13px; background: linear-gradient(145deg, rgba(147, 105, 38, .24), rgba(45, 37, 23, .46)); box-shadow: inset 0 1px rgba(255, 246, 215, .1), 0 7px 18px rgba(0, 0, 0, .18); }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-reward-card__icon { color: #79571b; border-color: rgba(157, 115, 42, .25); background: linear-gradient(145deg, #f9e8bd, #eee1c5); }
+.takecash-landing.premium-home .premium-reward-card h3 { margin: 17px 0 0; color: #f1eadc; font-size: 16px; line-height: 1.3; letter-spacing: -.025em; }
+.takecash-landing.premium-home .premium-reward-card p { min-height: 4.4em; margin: 7px 0 0; color: #b7ad99; font-size: 12px; line-height: 1.55; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-reward-card h3 { color: #2d2416; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-reward-card p { color: #625842; }
+.takecash-landing.premium-home .premium-reward-card__status { display: inline-flex; align-items: center; gap: 7px; min-height: 29px; margin-top: 13px; padding: 0 9px; color: #e2ca91; border: 1px solid rgba(214, 177, 96, .18); border-radius: 99px; background: rgba(126, 91, 31, .15); font-size: 9px; font-weight: 760; }
+.takecash-landing.premium-home .premium-reward-card__status i { width: 6px; height: 6px; border-radius: 50%; background: #dcba68; box-shadow: 0 0 8px rgba(220, 186, 104, .45); }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-reward-card__status { color: #654914; }
+.takecash-landing.premium-home .premium-reward-card > a { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; margin-top: 9px; color: #ecd18e; font-size: 10px; font-weight: 780; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-reward-card > a { color: #76551c; }
+.takecash-landing.premium-home .premium-flow { padding-top: clamp(61px, 7vw, 87px); }
+.takecash-landing.premium-home .premium-flow .premium-section-heading { margin-bottom: 18px; }
+.takecash-landing.premium-home .premium-flow__steps { gap: 13px; }
+.takecash-landing.premium-home .premium-flow__steps li {
+  min-height: 198px;
+  padding: 20px;
+  border-color: rgba(216, 180, 100, .16);
+  border-radius: 19px;
+  background: linear-gradient(145deg, rgba(26, 23, 17, .91), rgba(17, 16, 13, .91));
+  box-shadow: inset 0 1px rgba(255, 245, 216, .042), 0 12px 27px rgba(0, 0, 0, .12);
+}
+:root[data-theme='light'] .takecash-landing.premium-home .premium-flow__steps li { border-color: rgba(135, 98, 36, .18); background: linear-gradient(145deg, rgba(255, 253, 247, .96), rgba(240, 234, 219, .97)); }
+.takecash-landing.premium-home .premium-flow__steps .audit-flow__number { color: rgba(222, 190, 124, .65); }
+.takecash-landing.premium-home .premium-flow__steps .audit-flow__icon { color: #e7c875; border-color: rgba(220, 185, 107, .24); background: rgba(128, 94, 36, .16); }
+.takecash-landing.premium-home .premium-flow__steps h3 { color: #f0e9db; font-size: 15px; }
+.takecash-landing.premium-home .premium-flow__steps p { color: #b4aa97; font-size: 12px; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-flow__steps h3 { color: #2e2517; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-flow__steps p { color: #615742; }
+
+/* Honest catalog; the existing player remains disabled until a real provider is connected. */
+.takecash-landing.premium-home .premium-catalog { padding-top: clamp(55px, 7vw, 80px); }
+.takecash-landing.premium-home .premium-catalog .audit-section-heading { margin-bottom: 17px; }
+.takecash-landing.premium-home .premium-catalog .audit-catalog__status { color: #e8d39e; border-color: rgba(215, 178, 95, .24); background: rgba(133, 96, 34, .14); }
+.takecash-landing.premium-home .premium-catalog .audit-catalog__status i { background: #d9b55d; }
+.takecash-landing.premium-home .premium-catalog .video-player-card {
+  padding: 19px;
+  border-color: rgba(222, 185, 102, .19);
+  border-radius: 22px;
+  background: linear-gradient(150deg, rgba(25, 22, 16, .96), rgba(14, 14, 12, .98));
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 246, 223, .045);
+}
+.takecash-landing.premium-home .premium-catalog .video-player-card__label { color: #dfd2b7; }
+.takecash-landing.premium-home .premium-catalog .video-player-card__label svg,
+.takecash-landing.premium-home .premium-catalog .video-player-card__foot svg { color: #d8b45f; }
+.takecash-landing.premium-home .premium-catalog .video-player-status { color: #c6b891; border-color: rgba(211, 176, 99, .19); background: rgba(135, 98, 34, .13); }
+.takecash-landing.premium-home .premium-catalog .video-player-screen {
+  min-height: clamp(300px, 37vw, 420px);
+  border-color: rgba(214, 176, 95, .16);
+  background: radial-gradient(circle at 50% 38%, rgba(141, 101, 35, .2), transparent 44%), linear-gradient(145deg, #100f0c, #0a0a09 76%);
+}
+.takecash-landing.premium-home .premium-catalog .video-player-screen__ring { border-color: rgba(218, 183, 104, .17); box-shadow: 0 0 48px rgba(157, 110, 35, .08); }
+.takecash-landing.premium-home .premium-catalog .video-player-screen__ring--inner { border-color: rgba(220, 186, 108, .19); }
+.takecash-landing.premium-home .premium-catalog .video-player-screen__icon { color: #e3c271; border-color: rgba(221, 187, 108, .28); background: rgba(151, 111, 39, .18); box-shadow: 0 0 32px rgba(179, 130, 42, .14); }
+.takecash-landing.premium-home .premium-catalog .video-player-screen__eyebrow { color: #c6b68e; }
+.takecash-landing.premium-home .premium-catalog .video-player-screen h2 { color: #f4eddf; }
+.takecash-landing.premium-home .premium-catalog .video-player-screen p { color: #c0b6a2; }
+.takecash-landing.premium-home .premium-catalog .video-player-screen__button { color: #c7ba9d; border-color: rgba(212, 178, 99, .2); background: rgba(150, 109, 37, .1); }
+.takecash-landing.premium-home .premium-catalog .video-player-screen__reason { color: #b5a98e; }
+.takecash-landing.premium-home .premium-catalog .video-player-card__foot,
+.takecash-landing.premium-home .premium-catalog .video-player-card__help { color: #b8ad98; }
+.takecash-landing.premium-home .premium-catalog .video-player-card__help button { color: #e8ca7e; }
+.takecash-landing.premium-home .audit-catalog__footnote { color: #a99e87; }
+.takecash-landing.premium-home .audit-catalog__footnote svg { color: #d9b767; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-catalog .video-player-card { border-color: rgba(135, 98, 36, .19); background: linear-gradient(150deg, #fffdf7, #eee8db); }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-catalog .video-player-screen { background: radial-gradient(circle at 50% 38%, rgba(172, 128, 43, .18), transparent 44%), linear-gradient(145deg, #1b1914, #0b0b09 76%); }
+
+/* Real public leaderboard rows only. */
+.takecash-landing.premium-home .premium-rank-section { padding-top: clamp(55px, 7vw, 82px); }
+.takecash-landing.premium-home .premium-rank-section .premium-section-heading { margin-bottom: 17px; }
+.takecash-landing.premium-home .premium-rank-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 11px; color: #ddcea8; font-size: 10px; font-weight: 730; }
+.takecash-landing.premium-home .premium-rank-meta > span:nth-child(2) { color: #f0dda8; font-variant-numeric: tabular-nums; }
+.takecash-landing.premium-home .premium-rank-meta > span:nth-child(3) { color: #a99c80; }
+.takecash-landing.premium-home .premium-rank-meta__signal { width: 7px; height: 7px; border-radius: 50%; background: #d9b75f; box-shadow: 0 0 10px rgba(217, 183, 95, .5); }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-rank-meta { color: #574321; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-rank-meta > span:nth-child(2) { color: #6d4f18; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-rank-meta > span:nth-child(3) { color: #74674d; }
+.takecash-landing.premium-home .premium-rank-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.takecash-landing.premium-home .premium-rank-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 37px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 7px 10px;
+  min-width: 0;
+  min-height: 112px;
+  padding: 16px 14px;
+  border: 1px solid rgba(215, 179, 96, .16);
+  border-radius: 17px;
+  background: linear-gradient(145deg, rgba(27, 24, 18, .95), rgba(16, 15, 13, .96));
+  box-shadow: inset 0 1px rgba(255, 245, 217, .04), 0 12px 30px rgba(0, 0, 0, .16);
+}
+.takecash-landing.premium-home .premium-rank-card--1 { border-color: rgba(238, 205, 125, .34); background: linear-gradient(145deg, rgba(54, 42, 21, .88), rgba(21, 18, 13, .97)); box-shadow: inset 0 1px rgba(255, 242, 202, .1), 0 14px 35px rgba(0, 0, 0, .22), 0 0 30px rgba(181, 127, 34, .07); }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-rank-card { border-color: rgba(135, 98, 36, .18); background: linear-gradient(145deg, rgba(255, 253, 247, .97), rgba(241, 235, 221, .98)); }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-rank-card--1 { border-color: rgba(162, 118, 40, .34); background: linear-gradient(145deg, #fff4d6, #eee3c9); }
+.takecash-landing.premium-home .premium-rank-card__medal { grid-row: 1 / 3; display: grid; width: 36px; height: 36px; place-items: center; color: #f0d58e; border: 1px solid rgba(230, 197, 115, .29); border-radius: 12px; background: rgba(144, 105, 39, .2); }
+.takecash-landing.premium-home .premium-rank-card--2 .premium-rank-card__medal { color: #d2c5a6; border-color: rgba(205, 193, 164, .2); background: rgba(138, 128, 103, .14); }
+.takecash-landing.premium-home .premium-rank-card--3 .premium-rank-card__medal { color: #d4a375; border-color: rgba(204, 151, 99, .21); background: rgba(132, 82, 41, .14); }
+.takecash-landing.premium-home .premium-rank-card__position { grid-column: 2; grid-row: 1; color: #d4b76e; font-size: 8px; font-weight: 880; letter-spacing: .12em; }
+.takecash-landing.premium-home .premium-rank-card__identity { display: grid; grid-column: 2; grid-row: 2; gap: 3px; min-width: 0; }
+.takecash-landing.premium-home .premium-rank-card__identity small { color: #a99a78; font-size: 7px !important; font-weight: 840; letter-spacing: .11em; }
+.takecash-landing.premium-home .premium-rank-card__identity strong { overflow-wrap: anywhere; color: #f3ecde; font-size: 14px; font-weight: 790; line-height: 1.2; }
+.takecash-landing.premium-home .premium-rank-card__count { display: grid; grid-column: 3; grid-row: 1 / 3; gap: 3px; justify-items: end; text-align: right; }
+.takecash-landing.premium-home .premium-rank-card__count strong { color: #e7ca7b; font-size: 16px; font-variant-numeric: tabular-nums; line-height: 1; }
+.takecash-landing.premium-home .premium-rank-card__count small { color: #a99d86; font-size: 8px !important; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-rank-card__identity strong { color: #2b2214; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-rank-card__identity small,
+:root[data-theme='light'] .takecash-landing.premium-home .premium-rank-card__count small { color: #726447; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-rank-card__count strong { color: #745318; }
+.takecash-landing.premium-home .premium-rank-footnote,
+.takecash-landing.premium-home .premium-rank-stale { display: flex; align-items: flex-start; gap: 7px; margin: 12px 1px 0; color: #a99e87; font-size: 10px; line-height: 1.5; }
+.takecash-landing.premium-home .premium-rank-footnote svg,
+.takecash-landing.premium-home .premium-rank-stale svg { flex: 0 0 auto; margin-top: 1px; color: #d5b66d; }
+.takecash-landing.premium-home .premium-rank-stale { color: #e2c680; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-rank-footnote,
+:root[data-theme='light'] .takecash-landing.premium-home .premium-rank-stale { color: #65583e; }
+.takecash-landing.premium-home .premium-rank-state {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 76px;
+  padding: 13px 15px;
+  border: 1px solid rgba(215, 179, 96, .18);
+  border-radius: 16px;
+  background: linear-gradient(120deg, rgba(34, 29, 20, .88), rgba(19, 17, 13, .93));
+}
+.takecash-landing.premium-home .premium-rank-state__icon { display: grid; width: 36px; height: 36px; place-items: center; color: #e0c174; border: 1px solid rgba(219, 183, 98, .23); border-radius: 12px; background: rgba(142, 102, 37, .16); }
+.takecash-landing.premium-home .premium-rank-state p { margin: 0; color: #c2b79e; font-size: 11px; line-height: 1.5; }
+.takecash-landing.premium-home .premium-rank-state > a { display: inline-flex; align-items: center; gap: 5px; min-height: 38px; color: #ecd18d; font-size: 10px; font-weight: 770; white-space: nowrap; }
+.takecash-landing.premium-home .premium-rank-state--preview { border-color: rgba(195, 159, 82, .21); }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-rank-state { border-color: rgba(135, 98, 36, .18); background: rgba(255, 252, 243, .86); }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-rank-state p { color: #5f543f; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-rank-state > a { color: #6e5018; }
+
+/* Footer, reward note and fixed mobile navigation */
+.takecash-landing.premium-home .premium-reward-note { border-color: rgba(218, 183, 102, .17); background: rgba(26, 23, 17, .72); }
+.takecash-landing.premium-home .premium-reward-note__icon { color: #e3c575; border-color: rgba(218, 183, 102, .24); background: rgba(134, 99, 37, .17); }
+.takecash-landing.premium-home .premium-reward-note p { color: #c0b59e; }
+.takecash-landing.premium-home .premium-reward-note p strong { color: #efe1bf; }
+.takecash-landing.premium-home .premium-reward-note > a { color: #e4c77f; }
+.takecash-landing.premium-home .premium-home-footer { border-color: rgba(218, 183, 102, .16); }
+.takecash-landing.premium-home .tc-home-footer .brand-mark { background: linear-gradient(145deg, #ffe7a4, #d9a943 64%, #a9751d); }
+.takecash-landing.premium-home .tc-home-footer > span { color: var(--tc-muted); }
+.takecash-landing.premium-home .tc-home-footer > small { color: var(--tc-muted-2); font-size: 9px !important; line-height: 1.5; }
+.takecash-landing.premium-home .tc-home-footer > small svg { color: #dbba6d; }
+.takecash-landing.premium-home .premium-bottom-nav { border-color: rgba(221, 187, 111, .2); background: color-mix(in srgb, var(--tc-bg) 90%, transparent); }
+.takecash-landing.premium-home .premium-bottom-nav > a.is-active { color: #f5e6bd; border-color: rgba(231, 197, 120, .25); background: linear-gradient(135deg, rgba(147, 105, 37, .22), rgba(91, 68, 28, .13)); box-shadow: 0 0 22px rgba(183, 131, 40, .1); }
+.takecash-landing.premium-home .premium-bottom-nav > a.is-active > svg { color: #e5c270; }
+.takecash-landing.premium-home .premium-home-more > summary { color: var(--tc-muted); }
+.takecash-landing.premium-home .premium-home-more > summary svg { color: #d0af65; }
+.takecash-landing.premium-home .premium-home-more[open] > summary { color: #f3e4bd; border-color: rgba(220, 184, 100, .25); background: rgba(129, 91, 31, .16); }
+.takecash-landing.premium-home .premium-home-more__panel { border-color: rgba(218, 183, 102, .22); background: #17140f; }
+.takecash-landing.premium-home .premium-home-more__panel a { color: #e8dcc1; }
+.takecash-landing.premium-home .premium-home-more__panel a:hover { background: rgba(138, 99, 34, .2); }
+.takecash-landing.premium-home .premium-home-more__panel a svg { color: #dfbd6c; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-reward-note { border-color: rgba(135, 98, 36, .18); background: rgba(255, 251, 240, .84); }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-reward-note p { color: #5b503b; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-reward-note p strong { color: #3c2e15; }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-bottom-nav { border-color: rgba(135, 98, 36, .2); background: rgba(248, 244, 234, .94); }
+:root[data-theme='light'] .takecash-landing.premium-home .premium-bottom-nav > a.is-active { color: #513a14; border-color: rgba(149, 109, 39, .24); background: rgba(197, 150, 59, .13); }
+
+@media (max-width: 1040px) {
+  .takecash-landing.premium-home .tc-home-main { width: calc(100% - 40px); }
+  .takecash-landing.premium-home .premium-home-header { width: calc(100% - 40px); }
+  .takecash-landing.premium-home .premium-hero { grid-template-columns: minmax(0, .94fr) minmax(360px, 1.06fr); column-gap: 28px; }
+  .takecash-landing.premium-home .premium-hero h1 { font-size: clamp(47px, 6.2vw, 66px); }
+}
+@media (max-width: 900px) {
+  .takecash-landing.premium-home .premium-hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto auto;
+    grid-template-areas: 'copy' 'availability' 'actions' 'visual' 'fineprint' 'trust';
+    gap: 15px;
+    min-height: 0;
+    padding-block: 44px 33px;
+  }
+  .takecash-landing.premium-home .premium-hero__copy { align-self: start; max-width: 760px; }
+  .takecash-landing.premium-home .premium-hero h1 { font-size: clamp(58px, 9.4vw, 78px); }
+  .takecash-landing.premium-home .premium-hero__copy > p { max-width: 62ch; }
+  .takecash-landing.premium-home .premium-hero__visual { width: 100%; min-height: clamp(400px, 63vw, 520px); }
+  .takecash-landing.premium-home .premium-hero__trust { align-self: start; }
+}
+@media (max-width: 760px) {
+  .takecash-landing.premium-home .premium-home-header { width: calc(100% - 32px); }
+  .takecash-landing.premium-home .tc-home-main { width: calc(100% - 32px); padding-bottom: calc(105px + env(safe-area-inset-bottom)); }
+  .takecash-landing.premium-home .premium-hero { gap: 17px; padding-block: 33px 25px; }
+  .takecash-landing.premium-home .premium-kicker { max-width: 100%; font-size: 8px; letter-spacing: .1em; }
+  .takecash-landing.premium-home .premium-hero h1 { margin-top: 17px; font-size: clamp(47px, 12.5vw, 70px); line-height: .94; }
+  .takecash-landing.premium-home .premium-hero__copy > p { margin-top: 14px; font-size: 14px; line-height: 1.58; }
+  .takecash-landing.premium-home .premium-hero__actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin-top: 0; }
+  .takecash-landing.premium-home .premium-button { width: 100%; min-height: 52px; border-radius: 14px; font-size: 12px; }
+  .takecash-landing.premium-home .premium-hero__availability { width: 100%; min-height: 62px; margin-top: 0; padding: 10px 12px; }
+  .takecash-landing.premium-home .premium-hero__availability strong { font-size: 11px; }
+  .takecash-landing.premium-home .premium-hero__availability small { font-size: 10px !important; }
+  .takecash-landing.premium-home .premium-hero__fineprint { margin-top: 0; font-size: 9px; }
+  .takecash-landing.premium-home .premium-hero__visual { min-height: clamp(320px, 86vw, 430px); border-radius: 24px; }
+  .takecash-landing.premium-home .premium-hero__visual::before { inset: 10px; border-radius: 17px; }
+  .takecash-landing.premium-home .premium-hero__visual-label { top: 17px; right: 17px; left: 17px; font-size: 7px; letter-spacing: .1em; }
+  .takecash-landing.premium-home .premium-hero__visual .audit-hero__visual-orbit-note { min-height: 31px; padding-inline: 8px; gap: 6px; font-size: 8px; }
+  .takecash-landing.premium-home .premium-hero__visual .audit-hero__visual-orbit-note--top { top: 21%; right: 4%; }
+  .takecash-landing.premium-home .premium-hero__visual .audit-hero__visual-orbit-note--bottom { bottom: 16%; left: 4%; }
+  .takecash-landing.premium-home .premium-hero__scene .orbital-scene__engine-label { right: 13px; bottom: 11px; max-width: 52%; padding: 6px 7px; font-size: 6px; letter-spacing: .08em; }
+  .takecash-landing.premium-home .premium-rewards-section { padding-top: 37px; }
+  .takecash-landing.premium-home .premium-section-heading { align-items: flex-start; flex-direction: column; gap: 12px; margin-bottom: 15px; }
+  .takecash-landing.premium-home .premium-section-heading h2,
+  .takecash-landing.premium-home .audit-section-heading h2 { font-size: clamp(26px, 7vw, 34px); }
+  .takecash-landing.premium-home .premium-section-heading p,
+  .takecash-landing.premium-home .audit-section-heading p { font-size: 12px; }
+  .takecash-landing.premium-home .premium-text-link { min-height: 40px; }
+  .takecash-landing.premium-home .premium-rewards-grid { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .takecash-landing.premium-home .premium-reward-card { min-height: 0; padding: 16px; }
+  .takecash-landing.premium-home .premium-reward-card h3 { margin-top: 13px; }
+  .takecash-landing.premium-home .premium-reward-card p { min-height: 0; }
+  .takecash-landing.premium-home .premium-flow { padding-top: 52px; }
+  .takecash-landing.premium-home .premium-flow__steps { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .takecash-landing.premium-home .premium-flow__steps li { min-height: 0; padding: 16px; }
+  .takecash-landing.premium-home .premium-flow__steps h3 { margin-top: 13px; }
+  .takecash-landing.premium-home .premium-flow__steps p { font-size: 11px; }
+  .takecash-landing.premium-home .premium-catalog { padding-top: 49px; }
+  .takecash-landing.premium-home .premium-catalog .audit-section-heading { align-items: flex-start; }
+  .takecash-landing.premium-home .premium-catalog .audit-catalog__status { min-height: 32px; font-size: 10px; }
+  .takecash-landing.premium-home .premium-catalog .video-player-card { padding: 12px; border-radius: 17px; }
+  .takecash-landing.premium-home .premium-catalog .video-player-screen { min-height: clamp(285px, 80vw, 360px); padding: 16px 10px; }
+  .takecash-landing.premium-home .premium-catalog .video-player-screen__content { width: min(100%, 430px); padding-inline: 2px; }
+  .takecash-landing.premium-home .premium-catalog .video-player-screen h2 { font-size: clamp(23px, 6.5vw, 31px); }
+  .takecash-landing.premium-home .premium-catalog .video-player-screen p { font-size: 12px !important; }
+  .takecash-landing.premium-home .premium-rank-section { padding-top: 49px; }
+  .takecash-landing.premium-home .premium-rank-list { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .takecash-landing.premium-home .premium-rank-card,
+  .takecash-landing.premium-home .premium-rank-card--1,
+  .takecash-landing.premium-home .premium-rank-card--2,
+  .takecash-landing.premium-home .premium-rank-card--3 { order: initial; min-height: 84px; padding: 12px; }
+  .takecash-landing.premium-home .premium-rank-state { grid-template-columns: 36px minmax(0, 1fr); gap: 9px; padding: 12px; }
+  .takecash-landing.premium-home .premium-rank-state > a { grid-column: 2; justify-self: start; min-height: 33px; }
+  .takecash-landing.premium-home .premium-reward-note { grid-template-columns: 36px minmax(0, 1fr); gap: 9px; padding: 12px; }
+  .takecash-landing.premium-home .premium-reward-note p { font-size: 11px; }
+  .takecash-landing.premium-home .premium-reward-note > a { grid-column: 2; min-height: 34px; justify-self: start; font-size: 10px; }
+  .takecash-landing.premium-home .premium-home-footer { gap: 8px; margin-top: 32px; padding-bottom: 20px; }
+  .takecash-landing.premium-home .premium-home-footer > small { grid-column: auto; }
+}
+@media (max-width: 420px) {
+  .takecash-landing.premium-home .premium-home-header { width: calc(100% - 24px); }
+  .takecash-landing.premium-home .tc-home-main { width: calc(100% - 24px); }
+  .takecash-landing.premium-home .premium-hero { padding-top: 27px; }
+  .takecash-landing.premium-home .premium-kicker { font-size: 7px; letter-spacing: .085em; }
+  .takecash-landing.premium-home .premium-hero h1 { font-size: clamp(42px, 12.7vw, 54px); }
+  .takecash-landing.premium-home .premium-hero__copy > p { font-size: 13px; }
+  .takecash-landing.premium-home .premium-hero__availability small { font-size: 9px !important; }
+  .takecash-landing.premium-home .premium-hero__visual { min-height: clamp(270px, 72vw, 315px); }
+  .takecash-landing.premium-home .premium-hero__visual-label { top: 14px; right: 13px; left: 13px; font-size: 6px; }
+  .takecash-landing.premium-home .premium-hero__visual .audit-hero__visual-orbit-note { min-height: 28px; padding-inline: 7px; font-size: 7px; }
+  .takecash-landing.premium-home .premium-hero__scene .orbital-scene__engine-label { max-width: 48%; font-size: 5.5px; }
+  .takecash-landing.premium-home .premium-scene__fallback-coin--one { left: 18%; }
+  .takecash-landing.premium-home .premium-scene__fallback-coin--two { right: 15%; }
+  .takecash-landing.premium-home .premium-rank-card { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 6px 8px; padding-inline: 9px; }
+  .takecash-landing.premium-home .premium-rank-card__identity strong { font-size: 12px; }
+  .takecash-landing.premium-home .premium-rank-card__count strong { font-size: 14px; }
+  .takecash-landing.premium-home .premium-rank-card__count small { font-size: 7px !important; }
+}
+@media (max-width: 360px) {
+  .takecash-landing.premium-home .premium-home-header { width: calc(100% - 20px); }
+  .takecash-landing.premium-home .tc-home-main { width: calc(100% - 20px); }
+  .takecash-landing.premium-home .premium-hero h1 { font-size: 40px; }
+  .takecash-landing.premium-home .premium-hero__availability small { font-size: 9px !important; }
+  .takecash-landing.premium-home .premium-hero__visual { min-height: clamp(240px, 75vw, 265px); }
+  .takecash-landing.premium-home .premium-hero__visual .audit-hero__visual-orbit-note { gap: 4px; font-size: 6.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .takecash-landing.premium-home .premium-scene__fallback-particle { animation: none !important; }
+  .takecash-landing.premium-home .premium-scene__fallback { transition: none !important; }
+}
