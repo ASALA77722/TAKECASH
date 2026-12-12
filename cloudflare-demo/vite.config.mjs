@@ -49,5 +49,15 @@ export default defineConfig({
     outDir: resolve(demoDirectory, 'site'),
     emptyOutDir: true,
     sourcemap: false,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'three-vendor', test: /[\\/]node_modules[\\/]three[\\/]/, priority: 20, maxSize: 480 * 1024 },
+            { name: 'react-vendor', test: /[\\/]node_modules[\\/](?:react(?:-dom)?|react-router(?:-dom)?|scheduler|@remix-run)[\\/]/, priority: 10 },
+          ],
+        },
+      },
+    },
   },
 });

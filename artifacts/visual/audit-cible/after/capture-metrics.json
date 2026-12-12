@@ -3,7 +3,7 @@
     {
       "route": "landing",
       "device": "iphone",
-      "file": "/home/user/TAKECASH/artifacts/visual/audit-cible/after/landing-iphone-after.png",
+      "file": "landing-iphone-after.png",
       "scene": "three-webgl",
       "domContentLoadedMs": 467,
       "loadEventMs": 472,
@@ -13,7 +13,7 @@
     {
       "route": "dashboard",
       "device": "iphone",
-      "file": "/home/user/TAKECASH/artifacts/visual/audit-cible/after/dashboard-iphone-after.png",
+      "file": "dashboard-iphone-after.png",
       "scene": "three-webgl",
       "domContentLoadedMs": 302,
       "loadEventMs": 310,
@@ -23,7 +23,7 @@
     {
       "route": "catalog",
       "device": "iphone",
-      "file": "/home/user/TAKECASH/artifacts/visual/audit-cible/after/catalog-iphone-after.png",
+      "file": "catalog-iphone-after.png",
       "scene": null,
       "domContentLoadedMs": 409,
       "loadEventMs": 415,
@@ -33,7 +33,7 @@
     {
       "route": "landing",
       "device": "desktop",
-      "file": "/home/user/TAKECASH/artifacts/visual/audit-cible/after/landing-desktop-after.png",
+      "file": "landing-desktop-after.png",
       "scene": "three-webgl",
       "domContentLoadedMs": 435,
       "loadEventMs": 441,
@@ -43,7 +43,7 @@
     {
       "route": "dashboard",
       "device": "desktop",
-      "file": "/home/user/TAKECASH/artifacts/visual/audit-cible/after/dashboard-desktop-after.png",
+      "file": "dashboard-desktop-after.png",
       "scene": "three-webgl",
       "domContentLoadedMs": 1481,
       "loadEventMs": 1485,
@@ -53,7 +53,7 @@
     {
       "route": "catalog",
       "device": "desktop",
-      "file": "/home/user/TAKECASH/artifacts/visual/audit-cible/after/catalog-desktop-after.png",
+      "file": "catalog-desktop-after.png",
       "scene": null,
       "domContentLoadedMs": 582,
       "loadEventMs": 586,
@@ -64,14 +64,14 @@
       "route": "landing",
       "device": "iphone-narrow",
       "viewport": "320x844",
-      "file": "/home/user/TAKECASH/artifacts/visual/audit-cible/after/landing-320-after.png",
+      "file": "landing-320-after.png",
       "scene": "three-webgl"
     },
     {
       "route": "dashboard",
       "device": "iphone-narrow",
       "viewport": "320x844",
-      "file": "/home/user/TAKECASH/artifacts/visual/audit-cible/after/dashboard-320-after.png",
+      "file": "dashboard-320-after.png",
       "scene": "three-webgl"
     }
   ],

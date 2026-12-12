@@ -31,8 +31,12 @@ describe('routes de la plateforme', () => {
   it('explique le lien entre publicités et validations avant le catalogue honnête', () => {
     const markup = renderRoute('/');
 
-    expect(markup).toContain('Une pub réelle.');
-    expect(markup).toContain('Un visionnage.');
+    expect(markup).toContain('Une pub,');
+    expect(markup).toContain('si disponible.');
+    expect(markup).toContain('Offre à confirmer');
+    expect(markup).not.toContain('Une pub réelle.');
+    expect(markup).not.toContain('Offre réelle');
+    expect(markup).toContain('Le visionnage ne compte qu’après');
     expect(markup).toContain('Une validation.');
     expect(markup).toContain('confirmation du fournisseur, puis le contrôle du serveur');
     expect(markup).toContain('href="#catalogue"');
@@ -42,7 +46,7 @@ describe('routes de la plateforme', () => {
     expect(markup).not.toContain('0 publicités disponibles');
     expect(markup).not.toContain('REGARDER LES PUBLICITÉS');
     expect(markup).toContain('aria-label="Navigation rapide"');
-    expect(markup).toContain('Trois étapes, trois états distincts.');
+    expect(markup).toContain('Trois étapes. Une seule validation.');
     expect(markup).not.toContain('Explorer TAKECASH étape par étape');
   });
 
