@@ -9,6 +9,10 @@ import './redesign.css';
 import './experience.css';
 import './premium-blue.css';
 import './home-command.css';
+import './reading-comfort.css';
+import './landing-page.css';
+import './visual-refresh.css';
+import './audit-cible.css';
 import '@fontsource-variable/manrope';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

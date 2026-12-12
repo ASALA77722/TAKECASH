@@ -1,6 +1,8 @@
-# TAKECASH — aperçu public Cloudflare Workers Free
+# TAKECASH — aperçus Cloudflare synthétiques
 
-Cette variante utilise **Workers Static Assets** pour servir l’interface TAKECASH et un Worker sans état pour quelques réponses API synthétiques en lecture seule. Elle n’utilise ni le backend Node, ni SQLite, ni D1/KV/R2, ni comptes réels, identité visiteur, publicité, email, paiement ou versement. Cette cible est choisie car l’interface Cloudflare actuellement présentée propose la création d’un Worker, pas un parcours Pages visible.
+Le dépôt contient deux cibles indépendantes, limitées à l’aperçu synthétique en lecture seule : le Worker Static Assets existant (`wrangler.jsonc`, `worker/`, `site/`) et la cible Pages préparée localement dans [`pages/`](pages/). La configuration du Worker n’est pas modifiée par cette préparation.
+
+La cible Pages n’est ni créée, ni réservée, ni déployée; la disponibilité de `takecash.pages.dev` reste à vérifier dans le compte Cloudflare. Aucune de ces cibles ne remplace l’application complète : elles n’utilisent ni le backend Node, ni SQLite, ni des données ou comptes réels, ni D1/KV/R2, email, paiement ou versement. Les étapes Pages sont détaillées dans [`pages/README.md`](pages/README.md).
 
 ## Périmètre
 
@@ -28,6 +30,7 @@ Depuis la racine du dépôt :
 ```bash
 npm ci
 npm run build:cloudflare
+npm run build:cloudflare-pages
 npm run test:cloudflare
 npm test
 ```
@@ -38,7 +41,9 @@ Dans les réglages de build Cloudflare, le **répertoire de travail doit être l
 npm ci --prefix .. && npm run build:cloudflare --prefix ..
 ```
 
-`build:cloudflare` lance le contrôle TypeScript et produit les fichiers dans `cloudflare-demo/site/` (ignoré par Git). Vite utilise uniquement `cloudflare-demo/env/` et `cloudflare-demo/public/`, ne charge pas les `.env` du dépôt et ne publie aucune variable `VITE_*` héritée. Les assets statiques partagés par l’accueil, dont la couronne 3D, doivent donc aussi être présents dans `cloudflare-demo/public/assets/`. Le build ne lit ni `.env`, ni `.data`, ni SQLite/D1.
+Pour un projet Pages dont la racine est `cloudflare-demo/pages/`, la commande de build correspondante est `npm ci --prefix ../.. && npm run build:cloudflare-pages --prefix ../..`; le dossier de sortie est `site` et le fichier Wrangler dédié est `pages/wrangler.jsonc`.
+
+`build:cloudflare` lance le contrôle TypeScript et produit les assets du Worker dans `cloudflare-demo/site/`; `build:cloudflare-pages` les produit séparément dans `cloudflare-demo/pages/site/`. Les deux sorties sont ignorées par Git et le build Pages ne remplace donc pas les fichiers du Worker. Vite utilise `cloudflare-demo/env/` et `cloudflare-demo/public/`, ne charge pas les `.env` du dépôt et n’expose aucune variable `VITE_*` héritée. Le build Pages garde les polices sous forme de fichiers pour respecter `font-src 'self'`. Les assets partagés, dont la couronne 3D, doivent rester dans `cloudflare-demo/public/assets/`. Aucun build ne lit `.env`, `.data` ou SQLite/D1.
 
 Pour parcourir le site localement, y compris les quatre routes API synthétiques :
 
@@ -46,7 +51,7 @@ Pour parcourir le site localement, y compris les quatre routes API synthétiques
 npm run dev:cloudflare
 ```
 
-Les tests Node vérifient le handler GET-only, les mutations et routes interdites, l’adaptateur Worker, les en-têtes et l’isolation du build. Ils ne remplacent pas un test sur une URL Cloudflare réellement déployée.
+Les tests Node vérifient le handler GET-only, les mutations et routes interdites, les adaptateurs Worker et Pages, les en-têtes et l’isolation des builds. Ils ne remplacent pas un test sur une URL Cloudflare réellement déployée.
 
 ## Réglages du parcours Worker depuis Git
 
@@ -63,7 +68,13 @@ Uniquement après vérification que le compte reste Free, sans carte ni frais :
 - **Preview builds** : facultatifs; les désactiver pour le premier déploiement si non nécessaires.
 - **Protect with Cloudflare Access** : désactivé.
 
-Le fichier `wrangler.jsonc` pointe vers `worker/index.mjs` et `site/`, sans D1 ou autre stockage. Le premier déploiement devrait fournir un hostname `*.workers.dev`. **Aucune URL publique n’existe ou n’a été testée pour l’instant.**
+Le fichier `wrangler.jsonc` pointe vers `worker/index.mjs` et `site/`, sans D1 ou autre stockage. L’adresse Workers `greg-0110.workers.dev` signalée par l’utilisateur n’a pas été vérifiée ici. Le projet Pages dans `pages/` reste distinct, local et non déployé.
+
+## Cible Pages préparée localement
+
+La configuration Pages vit sous `pages/` pour ne pas modifier `wrangler.jsonc` ni le handler du Worker existant. Depuis le tableau de bord, les réglages proposés plus tard sont : dépôt `ASALA77722/TAKECASH`, branche `arena/05bd05ec-takecash`, racine `cloudflare-demo/pages`, commande `npm ci --prefix ../.. && npm run build:cloudflare-pages --prefix ../..`, sortie `site` et nom souhaité `takecash`. Aucun secret, variable, binding, domaine personnalisé ou changement DNS n’est prévu.
+
+Le nom et le statut Free n’ont pas été vérifiés dans le compte Cloudflare. Créer ou connecter le projet peut déclencher son premier déploiement : ne pas le faire sans nouvelle autorisation. Si le nom est pris, ne pas choisir un autre nom sans validation.
 
 ## Modification et republication
 

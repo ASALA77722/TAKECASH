@@ -1,0 +1,102 @@
+{
+  "captures": [
+    {
+      "route": "landing",
+      "device": "iphone",
+      "file": "/home/user/TAKECASH/artifacts/visual/audit-cible/after/landing-iphone-after.png",
+      "scene": "three-webgl",
+      "domContentLoadedMs": 467,
+      "loadEventMs": 472,
+      "firstContentfulPaintMs": 1296,
+      "viewport": "390x844"
+    },
+    {
+      "route": "dashboard",
+      "device": "iphone",
+      "file": "/home/user/TAKECASH/artifacts/visual/audit-cible/after/dashboard-iphone-after.png",
+      "scene": "three-webgl",
+      "domContentLoadedMs": 302,
+      "loadEventMs": 310,
+      "firstContentfulPaintMs": 696,
+      "viewport": "390x844"
+    },
+    {
+      "route": "catalog",
+      "device": "iphone",
+      "file": "/home/user/TAKECASH/artifacts/visual/audit-cible/after/catalog-iphone-after.png",
+      "scene": null,
+      "domContentLoadedMs": 409,
+      "loadEventMs": 415,
+      "firstContentfulPaintMs": 728,
+      "viewport": "390x844"
+    },
+    {
+      "route": "landing",
+      "device": "desktop",
+      "file": "/home/user/TAKECASH/artifacts/visual/audit-cible/after/landing-desktop-after.png",
+      "scene": "three-webgl",
+      "domContentLoadedMs": 435,
+      "loadEventMs": 441,
+      "firstContentfulPaintMs": 624,
+      "viewport": "1440x960"
+    },
+    {
+      "route": "dashboard",
+      "device": "desktop",
+      "file": "/home/user/TAKECASH/artifacts/visual/audit-cible/after/dashboard-desktop-after.png",
+      "scene": "three-webgl",
+      "domContentLoadedMs": 1481,
+      "loadEventMs": 1485,
+      "firstContentfulPaintMs": 1716,
+      "viewport": "1440x960"
+    },
+    {
+      "route": "catalog",
+      "device": "desktop",
+      "file": "/home/user/TAKECASH/artifacts/visual/audit-cible/after/catalog-desktop-after.png",
+      "scene": null,
+      "domContentLoadedMs": 582,
+      "loadEventMs": 586,
+      "firstContentfulPaintMs": 740,
+      "viewport": "1440x960"
+    },
+    {
+      "route": "landing",
+      "device": "iphone-narrow",
+      "viewport": "320x844",
+      "file": "/home/user/TAKECASH/artifacts/visual/audit-cible/after/landing-320-after.png",
+      "scene": "three-webgl"
+    },
+    {
+      "route": "dashboard",
+      "device": "iphone-narrow",
+      "viewport": "320x844",
+      "file": "/home/user/TAKECASH/artifacts/visual/audit-cible/after/dashboard-320-after.png",
+      "scene": "three-webgl"
+    }
+  ],
+  "consoleErrors": [],
+  "unauthorizedResponses": [
+    {
+      "device": "iphone",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "iphone",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "desktop",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "desktop",
+      "path": "/api/video/history",
+      "status": 401
+    }
+  ],
+  "notes": "Playwright visual captures against the local Vite server. Navigation and first-paint timings are browser event timings, not a production or Lighthouse performance audit; byte-transfer totals are omitted."
+}

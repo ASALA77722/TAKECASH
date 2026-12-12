@@ -1,4 +1,4 @@
-export type VideoAvailability = 'unavailable' | 'available';
+export type VideoAvailability = 'unknown' | 'unavailable' | 'available';
 export type VideoWatchState = 'idle' | 'starting' | 'playing' | 'completed' | 'cancelled' | 'failed';
 export type ServerValidationState = 'not-requested' | 'pending' | 'validated' | 'rejected' | 'unavailable';
 

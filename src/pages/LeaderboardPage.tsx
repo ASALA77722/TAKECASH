@@ -9,6 +9,7 @@ const numberFormat = new Intl.NumberFormat('fr-FR');
 const currencyFormat = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 });
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 type SortMode = 'position' | 'videos' | 'name';
+const RESULTS_PER_PAGE = 10;
 type PersonalLeaderboardResponse = {
   current: { cycleNumber: number } | null;
   currentUser: { position: number; pseudonym: string; validatedAds: number } | null;
@@ -95,6 +96,7 @@ export function LeaderboardPage() {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortMode>('position');
   const [selectedCycle, setSelectedCycle] = useState('current');
+  const [displayLimit, setDisplayLimit] = useState(RESULTS_PER_PAGE);
   const [selectedPosition, setSelectedPosition] = useState<number | null>(null);
   const [memberPosition, setMemberPosition] = useState<number | null>(null);
   const [memberCycleNumber, setMemberCycleNumber] = useState<number | null>(null);
@@ -128,6 +130,7 @@ export function LeaderboardPage() {
     () => sortRankingRows(filterRankingRows(sourceRows, search), sort),
     [sourceRows, search, sort],
   );
+  const displayedRows = visibleRows.slice(0, displayLimit);
   const selectedRow = visibleRows.find((row) => row.position === selectedPosition) ?? null;
   const topThree = [...visibleRows].filter((row) => row.position <= 3).sort((a, b) => a.position - b.position);
   const initialLoading = loading && !data;
@@ -173,21 +176,30 @@ export function LeaderboardPage() {
               <div className="lb-live-summary__foot"><span><ShieldCheck size={14} /> {synthetic ? 'Fixture de démonstration, non réelle.' : 'Seules les confirmations serveur sont comptées.'}</span>{displayedContest.phase === 'finalized' && <span>Finalisé le {formattedDate(displayedContest.finalizedAt)}</span>}</div>
             </section> : <section className="lb-no-cycle-card"><div className="lb-no-cycle-card__icon"><Trophy size={22} /></div><div><div className="lb-eyebrow">AUCUN CYCLE OUVERT</div><h2>Le classement n’est pas actif.</h2><p>Aucune progression ni participant réel n’est affiché sans données de cycle servies.</p></div></section>}
 
-        {topThree.length > 0 && <section className="lb-podium-section lb-podium-section--compact"><div className="lb-section-heading"><div><div className="lb-eyebrow">{synthetic ? 'PODIUM SYNTHÉTIQUE' : 'PREMIÈRES POSITIONS'}</div><h2>{selectedCycle === 'current' ? 'Les premières places' : 'Podium archivé'}</h2></div><span>{synthetic ? 'Aucun participant réel' : 'Sélectionnez un rang pour le consulter'}</span></div><div className={`lb-podium${topThree.length === 1 ? ' lb-podium--single' : topThree.length === 2 ? ' lb-podium--double' : ''}`}>{[topThree[1], topThree[0], topThree[2]].map((row) => row && <button type="button" className={`lb-podium-card lb-podium-card--${row.position}${selectedPosition === row.position ? ' is-selected' : ''}${currentPosition === row.position ? ' is-you' : ''}`} key={row.position} aria-pressed={selectedPosition === row.position} onClick={() => setSelectedPosition(row.position)}><span className="lb-podium-card__top"><span className="lb-medal"><Medal size={16} /></span><span className="lb-podium-card__rank">{row.position === 1 ? <Crown size={17} /> : `0${row.position}`}</span></span><span className="lb-podium-card__label">{row.position === 1 ? '1RE PLACE' : `${row.position}E PLACE`}</span>{currentPosition === row.position && <span className="lb-you-tag">Votre place</span>}<strong className="lb-podium-card__name">{row.pseudonym}</strong><span className="lb-podium-card__ads">{numberFormat.format(row.validatedAds)} vidéos validées</span><span className="lb-podium-card__reward"><small>Barème indicatif · non financé</small><strong>{euro(row.rewardCents)}</strong></span></button>)}</div></section>}
+        {topThree.length > 0 && <details className="lb-podium-disclosure">
+          <summary><span>Voir les premières places</span><span>{topThree.length} rangs <ArrowDown size={15} aria-hidden="true" /></span></summary>
+          <section className="lb-podium-section lb-podium-section--compact"><div className="lb-section-heading"><div><div className="lb-eyebrow">{synthetic ? 'PODIUM SYNTHÉTIQUE' : 'PREMIÈRES POSITIONS'}</div><h2>{selectedCycle === 'current' ? 'Les premières places' : 'Podium archivé'}</h2></div><span>{synthetic ? 'Aucun participant réel' : 'Sélectionnez un rang pour le consulter'}</span></div><div className={`lb-podium${topThree.length === 1 ? ' lb-podium--single' : topThree.length === 2 ? ' lb-podium--double' : ''}`}>{[topThree[1], topThree[0], topThree[2]].map((row) => row && <button type="button" className={`lb-podium-card lb-podium-card--${row.position}${selectedPosition === row.position ? ' is-selected' : ''}${currentPosition === row.position ? ' is-you' : ''}`} key={row.position} aria-pressed={selectedPosition === row.position} onClick={() => setSelectedPosition(row.position)}><span className="lb-podium-card__top"><span className="lb-medal"><Medal size={16} /></span><span className="lb-podium-card__rank">{row.position === 1 ? <Crown size={17} /> : `0${row.position}`}</span></span><span className="lb-podium-card__label">{row.position === 1 ? '1RE PLACE' : `${row.position}E PLACE`}</span>{currentPosition === row.position && <span className="lb-you-tag">Votre place</span>}<strong className="lb-podium-card__name">{row.pseudonym}</strong><span className="lb-podium-card__ads">{numberFormat.format(row.validatedAds)} vidéos validées</span><span className="lb-podium-card__reward"><small>Barème indicatif · non financé</small><strong>{euro(row.rewardCents)}</strong></span></button>)}</div></section>
+        </details>}
 
         <section className="lb-table-section lb-interactive-ranking" aria-labelledby="ranking-table-title">
           <div className="lb-interactive-ranking__heading"><div><div className="lb-eyebrow">CONSULTATION DES RANGS</div><h2 id="ranking-table-title">{selectedCycle === 'current' ? 'Classement disponible' : 'Archive du cycle'}</h2><p>{synthetic ? 'Chaque pseudo et compteur est fictif.' : 'Recherche et tri portent uniquement sur les lignes reçues.'}</p></div></div>
           <div className="lb-ranking-controls">
-            <label className="lb-ranking-select"><span>Période</span><select value={selectedCycle} onChange={(event) => { setSelectedCycle(event.target.value); setSelectedPosition(null); }} aria-label="Choisir une période de classement">
+            <label className="lb-ranking-select"><span>Période</span><select value={selectedCycle} onChange={(event) => { setSelectedCycle(event.target.value); setSelectedPosition(null); setDisplayLimit(RESULTS_PER_PAGE); }} aria-label="Choisir une période de classement">
               <option value="current">Cycle actuel{currentContest ? ` · #${String(currentContest.cycleNumber).padStart(4, '0')}` : ' · aucun cycle'}</option>
               {history.map((cycle) => <option key={cycle.id} value={cycle.id}>Archive · cycle #{String(cycle.cycleNumber).padStart(4, '0')}</option>)}
             </select></label>
-            <label className="lb-search"><Search size={16} aria-hidden="true" /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher un pseudo" aria-label="Rechercher parmi les participants affichés" /></label>
-            <label className="lb-ranking-select"><span>Trier par</span><select value={sort} onChange={(event) => setSort(event.target.value as SortMode)} aria-label="Trier le classement">
+            <label className="lb-search"><Search size={16} aria-hidden="true" /><input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setSelectedPosition(null); setDisplayLimit(RESULTS_PER_PAGE); }} placeholder="Rechercher un pseudo" aria-label="Rechercher parmi les participants reçus" /></label>
+            <label className="lb-ranking-select"><span>Trier par</span><select value={sort} onChange={(event) => { setSort(event.target.value as SortMode); setDisplayLimit(RESULTS_PER_PAGE); }} aria-label="Trier le classement">
               <option value="position">Position</option><option value="videos">Vidéos validées</option><option value="name">Pseudo A–Z</option>
             </select></label>
           </div>
-          <RankingTable rows={visibleRows} selectedPosition={selectedPosition} currentPosition={currentPosition} onSelect={setSelectedPosition} synthetic={synthetic} />
+          <RankingTable rows={displayedRows} selectedPosition={selectedPosition} currentPosition={currentPosition} onSelect={setSelectedPosition} synthetic={synthetic} />
+          {data && <div className="lb-results-footer" aria-live="polite">
+            <span>Affichage de {numberFormat.format(displayedRows.length)} sur {numberFormat.format(visibleRows.length)} résultat{visibleRows.length === 1 ? '' : 's'}.</span>
+            {displayedRows.length < visibleRows.length && <button type="button" className="lb-load-more" onClick={() => setDisplayLimit((limit) => Math.min(limit + RESULTS_PER_PAGE, visibleRows.length))}>
+              Afficher les {numberFormat.format(Math.min(RESULTS_PER_PAGE, visibleRows.length - displayedRows.length))} rangs suivants <ArrowRight size={16} aria-hidden="true" />
+            </button>}
+          </div>}
           {selectedRow && <aside className="lb-selected-rank" aria-live="polite"><span className={`lb-position lb-position--${selectedRow.position <= 3 ? selectedRow.position : 'other'}`}>{String(selectedRow.position).padStart(2, '0')}</span><span><small>POSITION CONSULTÉE {synthetic ? '· SYNTHÉTIQUE' : ''}</small><strong>{selectedRow.pseudonym}</strong></span><span>{numberFormat.format(selectedRow.validatedAds)} vidéos · {euro(selectedRow.rewardCents)} indicatifs, non financés</span><button type="button" aria-label="Effacer la sélection de rang" onClick={() => setSelectedPosition(null)}>×</button></aside>}
           {data && !sourceRows.length && selectedCycle !== 'current' && <p className="lb-history-empty">Aucun rang n’est archivé pour cette période.</p>}
           {data && history.length === 0 && <p className="lb-no-archive">Aucune archive n’est disponible dans les données reçues.</p>}

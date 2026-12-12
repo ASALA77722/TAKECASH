@@ -1,0 +1,662 @@
+{
+  "testedAt": "2026-12-08",
+  "baseUrl": "http://127.0.0.1:5190",
+  "viewports": [
+    320,
+    360,
+    390,
+    430,
+    768,
+    1024,
+    1440
+  ],
+  "routes": [
+    {
+      "name": "landing",
+      "path": "/"
+    },
+    {
+      "name": "dashboard",
+      "path": "/app"
+    },
+    {
+      "name": "catalog",
+      "path": "/app/gagner"
+    }
+  ],
+  "results": [
+    {
+      "device": "mobile",
+      "route": "landing",
+      "width": 320,
+      "viewport": 320,
+      "documentWidth": 320,
+      "bodyWidth": 320,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": "ready",
+      "sceneEngine": "three-webgl",
+      "heroBounds": {
+        "width": 294,
+        "height": 994,
+        "left": 13,
+        "right": 307
+      },
+      "nav": {
+        "position": "fixed",
+        "bottom": 844,
+        "items": [
+          "Accueil",
+          "Vidéos",
+          "Classement",
+          "Plus"
+        ]
+      }
+    },
+    {
+      "device": "mobile",
+      "route": "dashboard",
+      "width": 320,
+      "viewport": 320,
+      "documentWidth": 320,
+      "bodyWidth": 320,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": "ready",
+      "sceneEngine": "three-webgl",
+      "heroBounds": {
+        "width": 280,
+        "height": 711,
+        "left": 20,
+        "right": 300
+      },
+      "nav": {
+        "position": "fixed",
+        "bottom": 844,
+        "items": [
+          "Accueil",
+          "Vidéos",
+          "Classement",
+          "Plus"
+        ]
+      }
+    },
+    {
+      "device": "mobile",
+      "route": "catalog",
+      "width": 320,
+      "viewport": 320,
+      "documentWidth": 320,
+      "bodyWidth": 320,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": null,
+      "sceneEngine": null,
+      "heroBounds": null,
+      "nav": {
+        "position": "fixed",
+        "bottom": 844,
+        "items": [
+          "Accueil",
+          "Vidéos",
+          "Classement",
+          "Plus"
+        ]
+      }
+    },
+    {
+      "device": "mobile",
+      "route": "landing",
+      "width": 360,
+      "viewport": 360,
+      "documentWidth": 360,
+      "bodyWidth": 360,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": "ready",
+      "sceneEngine": "three-webgl",
+      "heroBounds": {
+        "width": 334,
+        "height": 1005,
+        "left": 13,
+        "right": 347
+      },
+      "nav": {
+        "position": "fixed",
+        "bottom": 844,
+        "items": [
+          "Accueil",
+          "Vidéos",
+          "Classement",
+          "Plus"
+        ]
+      }
+    },
+    {
+      "device": "mobile",
+      "route": "dashboard",
+      "width": 360,
+      "viewport": 360,
+      "documentWidth": 360,
+      "bodyWidth": 360,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": "ready",
+      "sceneEngine": "three-webgl",
+      "heroBounds": {
+        "width": 320,
+        "height": 723,
+        "left": 20,
+        "right": 340
+      },
+      "nav": {
+        "position": "fixed",
+        "bottom": 844,
+        "items": [
+          "Accueil",
+          "Vidéos",
+          "Classement",
+          "Plus"
+        ]
+      }
+    },
+    {
+      "device": "mobile",
+      "route": "catalog",
+      "width": 360,
+      "viewport": 360,
+      "documentWidth": 360,
+      "bodyWidth": 360,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": null,
+      "sceneEngine": null,
+      "heroBounds": null,
+      "nav": {
+        "position": "fixed",
+        "bottom": 844,
+        "items": [
+          "Accueil",
+          "Vidéos",
+          "Classement",
+          "Plus"
+        ]
+      }
+    },
+    {
+      "device": "mobile",
+      "route": "landing",
+      "width": 390,
+      "viewport": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": "ready",
+      "sceneEngine": "three-webgl",
+      "heroBounds": {
+        "width": 364,
+        "height": 1003,
+        "left": 13,
+        "right": 377
+      },
+      "nav": {
+        "position": "fixed",
+        "bottom": 844,
+        "items": [
+          "Accueil",
+          "Vidéos",
+          "Classement",
+          "Plus"
+        ]
+      }
+    },
+    {
+      "device": "mobile",
+      "route": "dashboard",
+      "width": 390,
+      "viewport": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": "ready",
+      "sceneEngine": "three-webgl",
+      "heroBounds": {
+        "width": 350,
+        "height": 720,
+        "left": 20,
+        "right": 370
+      },
+      "nav": {
+        "position": "fixed",
+        "bottom": 844,
+        "items": [
+          "Accueil",
+          "Vidéos",
+          "Classement",
+          "Plus"
+        ]
+      }
+    },
+    {
+      "device": "mobile",
+      "route": "catalog",
+      "width": 390,
+      "viewport": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": null,
+      "sceneEngine": null,
+      "heroBounds": null,
+      "nav": {
+        "position": "fixed",
+        "bottom": 844,
+        "items": [
+          "Accueil",
+          "Vidéos",
+          "Classement",
+          "Plus"
+        ]
+      }
+    },
+    {
+      "device": "mobile",
+      "route": "landing",
+      "width": 430,
+      "viewport": 430,
+      "documentWidth": 430,
+      "bodyWidth": 430,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": "ready",
+      "sceneEngine": "three-webgl",
+      "heroBounds": {
+        "width": 398,
+        "height": 1033,
+        "left": 16,
+        "right": 414
+      },
+      "nav": {
+        "position": "fixed",
+        "bottom": 844,
+        "items": [
+          "Accueil",
+          "Vidéos",
+          "Classement",
+          "Plus"
+        ]
+      }
+    },
+    {
+      "device": "mobile",
+      "route": "dashboard",
+      "width": 430,
+      "viewport": 430,
+      "documentWidth": 430,
+      "bodyWidth": 430,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": "ready",
+      "sceneEngine": "three-webgl",
+      "heroBounds": {
+        "width": 390,
+        "height": 718,
+        "left": 20,
+        "right": 410
+      },
+      "nav": {
+        "position": "fixed",
+        "bottom": 844,
+        "items": [
+          "Accueil",
+          "Vidéos",
+          "Classement",
+          "Plus"
+        ]
+      }
+    },
+    {
+      "device": "mobile",
+      "route": "catalog",
+      "width": 430,
+      "viewport": 430,
+      "documentWidth": 430,
+      "bodyWidth": 430,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": null,
+      "sceneEngine": null,
+      "heroBounds": null,
+      "nav": {
+        "position": "fixed",
+        "bottom": 844,
+        "items": [
+          "Accueil",
+          "Vidéos",
+          "Classement",
+          "Plus"
+        ]
+      }
+    },
+    {
+      "device": "desktop",
+      "route": "landing",
+      "width": 768,
+      "viewport": 768,
+      "documentWidth": 768,
+      "bodyWidth": 768,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": "ready",
+      "sceneEngine": "three-webgl",
+      "heroBounds": {
+        "width": 728,
+        "height": 810,
+        "left": 20,
+        "right": 748
+      },
+      "nav": {
+        "position": "static",
+        "bottom": 0,
+        "items": []
+      }
+    },
+    {
+      "device": "desktop",
+      "route": "dashboard",
+      "width": 768,
+      "viewport": 768,
+      "documentWidth": 768,
+      "bodyWidth": 768,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": "ready",
+      "sceneEngine": "three-webgl",
+      "heroBounds": {
+        "width": 479,
+        "height": 773,
+        "left": 259,
+        "right": 737
+      },
+      "nav": {
+        "position": "static",
+        "bottom": 0,
+        "items": []
+      }
+    },
+    {
+      "device": "desktop",
+      "route": "catalog",
+      "width": 768,
+      "viewport": 768,
+      "documentWidth": 768,
+      "bodyWidth": 768,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": null,
+      "sceneEngine": null,
+      "heroBounds": null,
+      "nav": {
+        "position": "static",
+        "bottom": 0,
+        "items": []
+      }
+    },
+    {
+      "device": "desktop",
+      "route": "landing",
+      "width": 1024,
+      "viewport": 1024,
+      "documentWidth": 1024,
+      "bodyWidth": 1024,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": "ready",
+      "sceneEngine": "three-webgl",
+      "heroBounds": {
+        "width": 960,
+        "height": 810,
+        "left": 32,
+        "right": 992
+      },
+      "nav": {
+        "position": "static",
+        "bottom": 0,
+        "items": []
+      }
+    },
+    {
+      "device": "desktop",
+      "route": "dashboard",
+      "width": 1024,
+      "viewport": 1024,
+      "documentWidth": 1024,
+      "bodyWidth": 1024,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": "ready",
+      "sceneEngine": "three-webgl",
+      "heroBounds": {
+        "width": 714,
+        "height": 577,
+        "left": 269,
+        "right": 983
+      },
+      "nav": {
+        "position": "static",
+        "bottom": 0,
+        "items": []
+      }
+    },
+    {
+      "device": "desktop",
+      "route": "catalog",
+      "width": 1024,
+      "viewport": 1024,
+      "documentWidth": 1024,
+      "bodyWidth": 1024,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": null,
+      "sceneEngine": null,
+      "heroBounds": null,
+      "nav": {
+        "position": "static",
+        "bottom": 0,
+        "items": []
+      }
+    },
+    {
+      "device": "desktop",
+      "route": "landing",
+      "width": 1440,
+      "viewport": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": "ready",
+      "sceneEngine": "three-webgl",
+      "heroBounds": {
+        "width": 1180,
+        "height": 810,
+        "left": 130,
+        "right": 1310
+      },
+      "nav": {
+        "position": "static",
+        "bottom": 0,
+        "items": []
+      }
+    },
+    {
+      "device": "desktop",
+      "route": "dashboard",
+      "width": 1440,
+      "viewport": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": "ready",
+      "sceneEngine": "three-webgl",
+      "heroBounds": {
+        "width": 1061,
+        "height": 470,
+        "left": 322,
+        "right": 1382
+      },
+      "nav": {
+        "position": "static",
+        "bottom": 0,
+        "items": []
+      }
+    },
+    {
+      "device": "desktop",
+      "route": "catalog",
+      "width": 1440,
+      "viewport": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440,
+      "horizontalOverflow": false,
+      "rectOverflow": [],
+      "textClips": [],
+      "sceneState": null,
+      "sceneEngine": null,
+      "heroBounds": null,
+      "nav": {
+        "position": "static",
+        "bottom": 0,
+        "items": []
+      }
+    }
+  ],
+  "interactionChecks": [
+    "Landing primary CTA scrolls to the live catalogue section",
+    "Landing secondary CTA opens /app/gagner",
+    "Mobile Plus opens the complete navigation drawer",
+    "Plus drawer links to Rewards",
+    "Playback is disabled while provider availability is unknown",
+    "Local assistant opens from the catalogue",
+    "Local assistant closes through its close button",
+    "Reduced-motion scene reaches ready; WebGL draws stay static after setup (68 -> 68)"
+  ],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "unauthorizedResponses": [
+    {
+      "device": "mobile",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "mobile",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "mobile",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "mobile",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "mobile",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "mobile",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "mobile",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "mobile",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "desktop",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "desktop",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "desktop",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "desktop",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "desktop",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "desktop",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "mobile",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "mobile",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "mobile",
+      "path": "/api/video/history",
+      "status": 401
+    },
+    {
+      "device": "mobile",
+      "path": "/api/video/history",
+      "status": 401
+    }
+  ]
+}

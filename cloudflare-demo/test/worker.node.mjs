@@ -137,6 +137,9 @@ test('Cloudflare npm builds use the synchronized repository-root manifest and lo
   assert.equal(existsSync(new URL('../package.json', import.meta.url)), false);
   assert.equal(existsSync(new URL('../package-lock.json', import.meta.url)), false);
   assert.equal(manifest.scripts['build:cloudflare'], 'tsc -b && vite build --config cloudflare-demo/vite.config.mjs');
+  assert.equal(manifest.scripts['build:cloudflare-pages'], 'tsc -b && vite build --config cloudflare-demo/pages/vite.config.mjs');
   assert.match(readme, /répertoire de travail doit être la racine du dépôt/);
   assert.match(readme, /npm ci --prefix \.\. && npm run build:cloudflare --prefix \.\./);
+  assert.match(readme, /npm ci --prefix \.\.\/\.\. && npm run build:cloudflare-pages --prefix \.\.\/\.\./);
+  assert.match(readme, /cloudflare-demo\/pages\/site/);
 });

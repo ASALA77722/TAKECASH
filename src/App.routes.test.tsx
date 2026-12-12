@@ -28,16 +28,22 @@ const appRoutes = [
 ];
 
 describe('routes de la plateforme', () => {
-  it('accueille le visiteur par quatre choix de découverte rapides et facultatifs', () => {
+  it('explique le lien entre publicités et validations avant le catalogue honnête', () => {
     const markup = renderRoute('/');
 
-    expect(markup).toContain('Bienvenue sur TAKECASH. Que souhaitez-vous découvrir ?');
-    expect(markup).toContain('Découvrir les vidéos');
-    expect(markup).toContain('Comprendre le classement');
-    expect(markup).toContain('Comprendre les récompenses');
-    expect(markup).toContain('Découvrir le fonctionnement');
-    expect(markup).toContain('Passer la découverte');
-    expect(markup).toContain('aria-label="Étapes de découverte"');
+    expect(markup).toContain('Une pub réelle.');
+    expect(markup).toContain('Un visionnage.');
+    expect(markup).toContain('Une validation.');
+    expect(markup).toContain('confirmation du fournisseur, puis le contrôle du serveur');
+    expect(markup).toContain('href="#catalogue"');
+    expect(markup).toContain('href="/app/gagner"');
+    expect(markup).toContain('Disponibilité non communiquée');
+    expect(markup).toContain('Aucun fournisseur public connecté.');
+    expect(markup).not.toContain('0 publicités disponibles');
+    expect(markup).not.toContain('REGARDER LES PUBLICITÉS');
+    expect(markup).toContain('aria-label="Navigation rapide"');
+    expect(markup).toContain('Trois étapes, trois états distincts.');
+    expect(markup).not.toContain('Explorer TAKECASH étape par étape');
   });
 
   it('expose un assistant local contextuel sans prétendre être une IA externe', () => {
@@ -46,22 +52,26 @@ describe('routes de la plateforme', () => {
     expect(markup).toContain('Assistant TAKECASH');
     expect(markup).toContain('Réponses locales · aucune IA externe');
     expect(markup).toContain('CONTEXTE · VIDÉOS');
-    expect(markup).toContain('Pourquoi aucune vidéo n’est disponible ?');
+    expect(markup).toContain('Pourquoi la disponibilité des vidéos n’est-elle pas communiquée ?');
     expect(markup).toContain('d’appel réseau');
   });
 
-  it('garde le lecteur vidéo vide et explicite sans fournisseur connecté', () => {
+  it('ne déduit pas une quantité nulle d’inventaire de l’absence de fournisseur connecté', () => {
     const markup = renderRoute('/app/gagner');
 
     expect(markup).toContain('0 fournisseurs connectés');
-    expect(markup).toContain('Aucune vidéo disponible pour le moment.');
-    expect(markup).toContain('Le catalogue publicitaire sera accessible lorsque notre fournisseur sera opérationnel.');
+    expect(markup).toContain('Disponibilité non communiquée');
+    expect(markup).toContain('Disponibilité non communiquée');
+    expect(markup).toContain('Nombre d’annonces non communiqué');
+    expect(markup).toContain('Quantité non communiquée');
+    expect(markup).not.toContain('Aucune vidéo disponible pour le moment.');
+    expect(markup).not.toContain('0 contenu disponible');
     expect(markup).toContain('Lecture indisponible');
     expect(markup).toContain('Aucun lecteur réel n’est branché dans cet aperçu.');
     expect(markup).toContain('ne peut créditer un visionnage');
   });
 
-  it('garde trois raccourcis mobiles lisibles et expose les autres rubriques dans le menu Plus', () => {
+  it('garde quatre destinations mobiles Accueil, Vidéos, Classement et Plus', () => {
     const markup = renderRoute('/app/gagner');
     const quickNavigation = markup.match(/<nav\b(?=[^>]*aria-label="Navigation rapide")[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
     const primaryNavigation = markup.match(/<nav\b(?=[^>]*aria-label="Navigation principale")[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
@@ -70,17 +80,18 @@ describe('routes de la plateforme', () => {
     expect(quickNavigation).toContain('href="/app"');
     expect(quickNavigation).toContain('href="/app/gagner"');
     expect(quickNavigation).toContain('href="/app/classement"');
+    expect(quickNavigation).toContain('aria-label="Ouvrir Plus"');
+    expect(quickNavigation).toContain('<span>Plus</span>');
     expect(quickNavigation).not.toContain('href="/app/recompenses"');
     expect(quickNavigation).not.toContain('href="/app/profil"');
-    expect(quickNavigation).not.toContain('href="/app/historique"');
     expect(quickNavigation).toContain('mobile-bottom-nav__item--featured');
-    expect(quickNavigation).toContain('aria-label="Ouvrir toutes les rubriques"');
     expect(primaryNavigation).toContain('href="/app/recompenses"');
     expect(primaryNavigation).toContain('href="/app/historique"');
     expect(markup).toContain('class="assistant-shortcut"');
     expect(markup).not.toContain('class="assistant-launcher"');
     expect(markup).not.toContain('topbar-video-link');
-    expect(markup).not.toContain('topbar-profile-link');
+    expect(markup).toContain('mobile-profile-button');
+    expect(markup).toContain('id="mobile-menu-dialog"');
   });
 
   it.each(appRoutes)('%s se résout dans le shell membre et indique le lien actif', (path) => {

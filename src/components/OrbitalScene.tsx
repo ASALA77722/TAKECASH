@@ -1,4 +1,5 @@
-import type { HTMLAttributes } from 'react';
+import { useEffect, useState, type ComponentType, type HTMLAttributes } from 'react';
+import { LandingSceneSurface } from './LandingSceneSurface';
 
 export type OrbitalSceneVariant = 'dashboard' | 'landing' | 'video' | 'ranking' | 'rewards' | 'profile' | 'ambient';
 
@@ -7,10 +8,34 @@ type OrbitalSceneProps = {
   className?: string;
 } & Pick<HTMLAttributes<HTMLDivElement>, 'id'>;
 
+type LandingSceneProps = Pick<OrbitalSceneProps, 'className' | 'id'>;
+type LandingSceneComponent = ComponentType<LandingSceneProps>;
+
 const PARTICLE_COUNT = 12;
 
-/** Decorative, CSS-only orbital scene: no canvas, WebGL, network, or runtime data. */
-export function OrbitalScene({ variant = 'ambient', className = '', id }: OrbitalSceneProps) {
+/** Load Three.js only for the public landing hero; the rest of the app keeps its light CSS scene. */
+function LandingSceneLoader({ className = '', id }: LandingSceneProps) {
+  const [Scene, setScene] = useState<LandingSceneComponent | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void import('./LandingOrbitalScene')
+      .then((module) => {
+        if (active) setScene(() => module.LandingOrbitalScene);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => { active = false; };
+  }, []);
+
+  if (Scene) return <Scene id={id} className={className} />;
+  return <LandingSceneSurface id={id} className={className} sceneState={failed ? 'fallback' : 'loading'} />;
+}
+
+/** Decorative, CSS-only orbital scene for member pages; no canvas, network, or runtime data. */
+function CssOrbitalScene({ variant, className = '', id }: Required<Pick<OrbitalSceneProps, 'variant'>> & Pick<OrbitalSceneProps, 'className' | 'id'>) {
   return (
     <div
       id={id}
@@ -35,4 +60,9 @@ export function OrbitalScene({ variant = 'ambient', className = '', id }: Orbita
       </div>
     </div>
   );
+}
+
+export function OrbitalScene({ variant = 'ambient', className = '', id }: OrbitalSceneProps) {
+  if (variant === 'landing') return <LandingSceneLoader id={id} className={className} />;
+  return <CssOrbitalScene id={id} variant={variant} className={className} />;
 }

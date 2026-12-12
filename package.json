@@ -20,6 +20,7 @@
     "backup:restore": "node --env-file-if-exists=.env server/backup-cli.mjs restore",
     "build": "tsc -b && vite build",
     "build:cloudflare": "tsc -b && vite build --config cloudflare-demo/vite.config.mjs",
+    "build:cloudflare-pages": "tsc -b && vite build --config cloudflare-demo/pages/vite.config.mjs",
     "preview": "vite preview",
     "preview:arena": "vite preview --host 0.0.0.0",
     "test:cloudflare": "node --test cloudflare-demo/test/*.node.mjs",
@@ -31,11 +32,13 @@
     "lucide-react": "^1.89.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7"
+    "react-router-dom": "^7.18.7",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",

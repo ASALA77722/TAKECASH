@@ -1,0 +1,124 @@
+{
+  "generatedAt": "2026-12-08",
+  "captures": [
+    {
+      "name": "landing",
+      "route": "/",
+      "viewportFile": "/home/user/TAKECASH/artifacts/visual/audit-cible/independent-review/landing-390-viewport.png",
+      "fullPageFile": "/home/user/TAKECASH/artifacts/visual/audit-cible/independent-review/landing-390-full.png",
+      "scene": {
+        "engine": "three-webgl",
+        "state": "ready",
+        "rect": {
+          "x": 14,
+          "y": 652,
+          "width": 362,
+          "height": 341
+        }
+      },
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "document": {
+        "width": 390,
+        "height": 3020
+      },
+      "nav": {
+        "position": "fixed",
+        "top": 773,
+        "bottom": 844,
+        "height": 71
+      },
+      "primaryAction": {
+        "text": "Consulter le catalogue",
+        "visible": true,
+        "top": 452,
+        "bottom": 504
+      }
+    },
+    {
+      "name": "dashboard",
+      "route": "/app",
+      "viewportFile": "/home/user/TAKECASH/artifacts/visual/audit-cible/independent-review/dashboard-390-viewport.png",
+      "fullPageFile": "/home/user/TAKECASH/artifacts/visual/audit-cible/independent-review/dashboard-390-full.png",
+      "scene": {
+        "engine": "three-webgl",
+        "state": "ready",
+        "rect": {
+          "x": 37,
+          "y": 479,
+          "width": 316,
+          "height": 271
+        }
+      },
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "document": {
+        "width": 390,
+        "height": 2162
+      },
+      "nav": {
+        "position": "fixed",
+        "top": 775,
+        "bottom": 844,
+        "height": 69
+      },
+      "primaryAction": {
+        "text": "Voir l’état du catalogue",
+        "visible": true,
+        "top": 416,
+        "bottom": 464
+      }
+    },
+    {
+      "name": "scene",
+      "route": "/",
+      "viewportFile": "/home/user/TAKECASH/artifacts/visual/audit-cible/independent-review/scene-1440-viewport.png",
+      "stageCropFile": "/home/user/TAKECASH/artifacts/visual/audit-cible/independent-review/scene-1440-stage.png",
+      "viewport": {
+        "width": 1440,
+        "height": 960
+      },
+      "stageRect": {
+        "x": 710,
+        "y": 188,
+        "width": 600,
+        "height": 600
+      },
+      "sceneEngine": "three-webgl"
+    }
+  ],
+  "pageErrors": [],
+  "unauthorizedResponses": [],
+  "fullPageNote": "Les captures complètes conservent tout le contenu. Pour éviter que la barre mobile fixe masque le premier écran au milieu d’une image longue, elle a été déplacée au bas de l’image uniquement pour la capture full-page; les captures viewport conservent son positionnement réel.",
+  "comparisonFiles": [
+    "comparison-landing-390-before-after.png",
+    "comparison-dashboard-390-before-after.png",
+    "comparison-public-1440-before-after.png"
+  ],
+  "visualNotes": {
+    "mobileLandingScene": {
+      "topPx": 652,
+      "heightPx": 341,
+      "firstViewportNote": "Le menu fixe commence à y=773 et recouvre la partie basse de la scène dans le viewport initial."
+    },
+    "mobileDashboardScene": {
+      "topPx": 479,
+      "heightPx": 271
+    },
+    "desktopLandingScene": {
+      "xPx": 710,
+      "yPx": 188,
+      "widthPx": 600,
+      "heightPx": 600
+    },
+    "mobilePrimaryAction": {
+      "text": "Consulter le catalogue",
+      "topPx": 452,
+      "bottomPx": 504
+    }
+  }
+}

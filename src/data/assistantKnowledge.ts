@@ -25,8 +25,8 @@ export type AssistantTopic = {
 export const assistantKnowledge: Record<AssistantTopicId, AssistantTopic> = {
   'video-unavailable': {
     id: 'video-unavailable',
-    question: 'Pourquoi aucune vidéo n’est disponible ?',
-    answer: 'Aucun fournisseur publicitaire réel n’est connecté. Le catalogue reste donc vide : aucun contenu, visionnage ou gain n’est simulé.',
+    question: 'Pourquoi la disponibilité des vidéos n’est-elle pas communiquée ?',
+    answer: 'Aucun fournisseur publicitaire réel n’est connecté dans cet aperçu. La disponibilité et la quantité d’annonces ne sont pas communiquées; aucun contenu, visionnage ou gain n’est simulé.',
     action: { label: 'Ouvrir Vidéos', to: '/app/gagner' },
   },
   'video-validation': {
@@ -118,7 +118,7 @@ export const assistantKnowledge: Record<AssistantTopicId, AssistantTopic> = {
 export type AssistantContext = { title: string; intro: string; topics: AssistantTopicId[] };
 
 const contexts: Array<{ matches: (pathname: string) => boolean; context: AssistantContext }> = [
-  { matches: (path) => path === '/app/gagner', context: { title: 'Vidéos', intro: 'Le catalogue et les règles de validation sont au premier plan.', topics: ['video-unavailable', 'video-validation', 'video-provider'] } },
+  { matches: (path) => path === '/app/gagner', context: { title: 'Vidéos', intro: 'La disponibilité du catalogue n’est pas communiquée; les règles de validation sont au premier plan.', topics: ['video-unavailable', 'video-validation', 'video-provider'] } },
   { matches: (path) => path === '/app/classement', context: { title: 'Classement', intro: 'Les réponses ci-dessous s’appuient sur les règles prévues et les données visibles.', topics: ['ranking-rules', 'ranking-ties', 'ranking-finalization'] } },
   { matches: (path) => path === '/app/recompenses', context: { title: 'Récompenses', intro: 'Le barème reste indicatif; aucune somme n’est disponible.', topics: ['reward-budget', 'reward-availability', 'synthetic-data'] } },
   { matches: (path) => path === '/app/historique', context: { title: 'Historique', intro: 'Seules les entrées réellement renvoyées par le serveur seraient affichées.', topics: ['personal-history', 'video-validation', 'wallet-status'] } },
